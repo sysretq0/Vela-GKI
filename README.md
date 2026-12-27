@@ -1,0 +1,77 @@
+# Vela-GKI 5.10
+
+A generic GKI 2.0 kernel for Android devices running a 5.10 kernel, built from
+[Android Common Kernel](https://android.googlesource.com/kernel/common/)
+`android12-5.10-lts` with Clang 24 and the BPF/BTF stack enabled.
+
+The kernel keeps the stock GKI KMI and is packaged with AnyKernel3, so it can
+be flashed over the stock boot partition of a compatible device without
+touching vendor modules or the vendor_boot image.
+
+## Features
+
+- Linux 5.10.x Android Common Kernel (`android12-5.10-lts`, KMI generation 9)
+- Built with AOSP Clang 24.0.1 (`r639965`), ThinLTO
+- BPF/BTF stack: `CONFIG_DEBUG_INFO_BTF`, BPF events, kprobe/uprobe events
+- FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10
+- Strict GKI KMI symbol check passing on every build
+- Flashable AnyKernel3 zip (slot-aware, keeps boot ramdisk)
+
+## Requirements
+
+- An unlocked device running a 5.10 GKI kernel
+- A custom recovery or Kernel Flasher for zip installation
+- Back up your stock `boot` image before flashing
+
+## Installation
+
+1. Download `Vela-GKI-<version>-AnyKernel3.zip`.
+2. Flash it with Kernel Flasher, TWRP, or Lineage recovery.
+3. Reboot. If the device does not boot, restore your stock `boot` image.
+
+## Building
+
+```bash
+./bootstrap-gki.sh
+
+export PATH="$PWD/shim:$PATH"
+BUILD_CONFIG_FRAGMENTS=gki-local.config \
+BUILD_CONFIG=common/build.config.gki.aarch64 \
+LTO=thin SKIP_VENDOR_BOOT=1 SKIP_EXT_MODULES=1 \
+build/build.sh -j"$(nproc)"
+```
+
+Artifacts are written to `out/android12-5.10/dist/`.
+
+`bootstrap-gki.sh` downloads only the repositories the build needs, fetches
+AOSP Clang (`CLANG_VERSION`, default `r639965`), applies `patches/` to
+`kernel/common` as commits, and writes `gki-local.config`.
+
+BTF generation needs pahole 1.26 or newer (1.31 recommended). The GitHub
+Actions workflow builds it automatically and packages the AnyKernel3 zip; a
+local build needs a newer pahole on `PATH` and skipped BTF kinds for 5.10
+(`--skip_encoding_btf_enum64 --skip_encoding_btf_decl_tag --skip_encoding_btf_type_tag`).
+
+## Layout
+
+```
+bootstrap-gki.sh     source + toolchain bootstrap
+btf.fragment         BPF/BTF kernel config fragment
+gki-local.config     build.sh overrides (clang pin, config merge)
+patches/             kernel patches applied by bootstrap
+anykernel.sh         AnyKernel3 install script
+.github/workflows/   CI build + AnyKernel3 packaging
+```
+
+## Credits
+
+- [Android Common Kernel](https://android.googlesource.com/kernel/common/)
+- [AnyKernel3](https://github.com/osm0sis/AnyKernel3) and the
+  [WildKernels GKI template](https://github.com/WildKernels/AnyKernel3)
+- FUSE-BPF 5.10 backport and BTF build fixes from
+  [WildKernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
+- AOSP Clang prebuilts
+
+## License
+
+GPL-2.0

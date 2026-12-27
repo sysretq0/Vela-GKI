@@ -1,4 +1,4 @@
-name: GKI build (clang 24, no repo sync)
+name: Vela-GKI 5.10 build (Clang 24)
 
 on:
   workflow_dispatch:
@@ -106,7 +106,7 @@ jobs:
       - name: Upload dist
         uses: actions/upload-artifact@v6
         with:
-          name: gki-${{ env.COMMON_BRANCH }}-dist
+          name: Vela-GKI-${{ env.COMMON_BRANCH }}-dist
           path: out/android12-5.10/dist
           if-no-files-found: error
       - name: Package AnyKernel3
@@ -116,12 +116,12 @@ jobs:
           cp anykernel.sh "$RUNNER_TEMP/ak3/anykernel.sh"
           cp out/android12-5.10/dist/Image "$RUNNER_TEMP/ak3/Image"
           chmod +x "$RUNNER_TEMP/ak3/anykernel.sh" "$RUNNER_TEMP/ak3/META-INF/com/google/android/update-binary"
-          (cd "$RUNNER_TEMP/ak3" && zip -qr9 "$GITHUB_WORKSPACE/GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip" .)
+          (cd "$RUNNER_TEMP/ak3" && zip -qr9 "$GITHUB_WORKSPACE/Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip" .)
 
       - name: Upload AnyKernel3
         uses: actions/upload-artifact@v6
         with:
-          name: GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
-          path: GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
+          name: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
+          path: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
           if-no-files-found: error
 

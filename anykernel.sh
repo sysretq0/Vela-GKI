@@ -2,7 +2,7 @@
 ## based on osm0sis / WildKernels gki-2.0 template
 
 properties() { '
-kernel.string=Vela GKI 5.10.276 + BPF/BTF (clang 24)
+kernel.string=Vela-GKI 5.10.276 + BPF/BTF (clang 24)
 do.devicecheck=0
 do.modules=0
 do.systemless=0
@@ -47,4 +47,4 @@ else
     flash_boot
 fi
 
-ui_print " " "Vela GKI 5.10.276 + BPF/BTF kernel installed."
+ui_print " " "Vela-GKI 5.10.276 + BPF/BTF kernel installed."

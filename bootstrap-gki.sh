@@ -20,7 +20,7 @@ cd "$ROOT"
 COMMON_BRANCH="${COMMON_BRANCH:-android12-5.10-lts}"
 BUILD_REV="${BUILD_REV:-master-kernel-build-2021}"
 CLANG_VERSION="${CLANG_VERSION:-r639965}"
-BRAND="${BRAND:-Vela}"
+BRAND="${BRAND:-Vela-GKI}"
 AOSP_BRANCH="${AOSP_BRANCH:-main-kernel}"
 GSRC="https://android.googlesource.com"
 
@@ -52,29 +52,31 @@ clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
 # is committed in `common` so the build version has no -dirty suffix.
 commit_common() {
   git -C common add -A
-  git -C common -c user.name="$BRAND GKI" -c user.email="gki@${BRAND,,}.local" \
+  git -C common -c user.name="$BRAND" -c user.email="vela-gki@localhost" \
     -c commit.gpgsign=false commit -q -m "$1"
 }
-if [ -d patches ]; then
-  for pf in patches/*.patch; do
-    [ -e "$pf" ] || continue
-    if git -C common apply --check "$ROOT/$pf" 2>/dev/null; then
+if [ -d patches ] && [ -f patches/series ]; then
+  while read -r pf subject; do
+    [ -n "$pf" ] || continue
+    case "$pf" in \#*) continue ;; esac
+    if [ ! -e "patches/$pf" ]; then echo "missing patch $pf" >&2; exit 1; fi
+    if git -C common apply --check "$ROOT/patches/$pf" 2>/dev/null; then
       echo "== apply $pf"
-      git -C common apply "$ROOT/$pf"
-      commit_common "$BRAND GKI: $(basename "$pf" .patch)"
+      git -C common apply "$ROOT/patches/$pf"
+      commit_common "$subject"
     fi
-  done
+  done < patches/series
   # Commit anything already applied by an older bootstrap.
   if [ -n "$(git -C common status --porcelain)" ]; then
-    commit_common "$BRAND GKI: apply pending kernel patches"
+    commit_common "Vela-GKI: apply pending kernel patches"
   fi
 fi
 
-# 3. Toolchain: our own downloader (pruned), not the manifest's clang prebuilt.
+# 3. Toolchain: AOSP Clang via scripts/setup-google-clang.sh (pruned), not the manifest prebuilt.
 if [ ! -x "toolchain/clang-$CLANG_VERSION/bin/clang" ]; then
   echo "== fetch clang-$CLANG_VERSION (pruned)"
   if [ ! -x scripts/setup-google-clang.sh ]; then
-    echo "FATAL: scripts/setup-google-clang.sh not found (copy it from advan-x1-linux)." >&2
+    echo "FATAL: scripts/setup-google-clang.sh not found." >&2
     exit 1
   fi
   CLANG_VERSION="$CLANG_VERSION" AOSP_BRANCH="$AOSP_BRANCH" \
