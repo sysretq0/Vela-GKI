@@ -50,6 +50,7 @@ jobs:
           key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-${{ runner.os }}
 
       - name: Restore ccache
+        id: ccache-restore
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
@@ -134,15 +135,34 @@ jobs:
           CCACHE_BASEDIR: ${{ github.workspace }}
           CCACHE_NOHASHDIR: "true"
         run: |
-          export PATH="$PWD/shim:$PATH"
-          export CCACHE=1
           BUILD_CONFIG_FRAGMENTS=gki-local.config \
           BUILD_CONFIG=common/build.config.gki.aarch64 \
           LTO=${{ inputs.lto || 'thin' }} \
           SKIP_VENDOR_BOOT=1 \
           SKIP_EXT_MODULES=1 \
           SKIP_CP_KERNEL_HDR=1 \
-          build/build.sh -j"$(nproc)"
+          build/build.sh -j"$(nproc)" \
+            "CC=ccache clang" \
+            "HOSTCC=ccache clang" \
+            "HOSTCXX=ccache clang++"
+
+      - name: ccache statistics
+        if: always()
+        run: |
+          ccache --show-stats -v | tee ccache-stats.txt
+          {
+            echo '### ccache stats'
+            echo '```'
+            ccache --show-stats -v
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save ccache
+        if: always() && steps.ccache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-gki-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
 
       - name: Upload dist
         uses: actions/upload-artifact@v6
