@@ -4852,7 +4852,7 @@ index 352b23fa0..4afdf50a8 100644
 +
  #endif /* _FS_FUSE_I_H */
 diff --git a/fs/fuse/inode.c b/fs/fuse/inode.c
-index 129ff179b..aa260d996 100644
+index 129ff179b..3c83fec36 100644
 --- a/fs/fuse/inode.c
 +++ b/fs/fuse/inode.c
 @@ -51,8 +51,6 @@ MODULE_PARM_DESC(max_user_congthresh,
@@ -5396,10 +5396,11 @@ index 129ff179b..aa260d996 100644
   err:
  	return err;
  }
-@@ -1727,6 +1894,57 @@ static void fuse_fs_cleanup(void)
+@@ -1727,6 +1894,60 @@ static void fuse_fs_cleanup(void)
  
  static struct kobject *fuse_kobj;
  
++#ifdef CONFIG_FUSE_BPF
 +static ssize_t fuse_bpf_show(struct kobject *kobj,
 +				       struct kobj_attribute *attr, char *buff)
 +{
@@ -5450,18 +5451,21 @@ index 129ff179b..aa260d996 100644
 +};
 +
 +/* TODO remove to here */
++#endif
++
 +
  static int fuse_sysfs_init(void)
  {
  	int err;
-@@ -1741,8 +1959,15 @@ static int fuse_sysfs_init(void)
+@@ -1741,8 +1962,16 @@ static int fuse_sysfs_init(void)
  	if (err)
  		goto out_fuse_unregister;
  
-+	/* TODO Remove when BPF_PROG_TYPE_FUSE is upstreamed */
++#ifdef CONFIG_FUSE_BPF
 +	err = sysfs_create_groups(fuse_kobj, attribute_groups);
 +	if (err)
 +		goto out_fuse_remove_mount_point;
++#endif
 +
  	return 0;
  
@@ -5470,15 +5474,17 @@ index 129ff179b..aa260d996 100644
   out_fuse_unregister:
  	kobject_put(fuse_kobj);
   out_err:
-@@ -1751,6 +1976,7 @@ static int fuse_sysfs_init(void)
+@@ -1751,6 +1980,9 @@ static int fuse_sysfs_init(void)
  
  static void fuse_sysfs_cleanup(void)
  {
++#ifdef CONFIG_FUSE_BPF
 +	sysfs_remove_groups(fuse_kobj, attribute_groups);
++#endif
  	sysfs_remove_mount_point(fuse_kobj, "connections");
  	kobject_put(fuse_kobj);
  }
-@@ -1779,11 +2005,21 @@ static int __init fuse_init(void)
+@@ -1779,11 +2011,21 @@ static int __init fuse_init(void)
  	if (res)
  		goto err_sysfs_cleanup;
  
@@ -5500,7 +5506,7 @@ index 129ff179b..aa260d996 100644
   err_sysfs_cleanup:
  	fuse_sysfs_cleanup();
   err_dev_cleanup:
-@@ -1801,6 +2037,9 @@ static void __exit fuse_exit(void)
+@@ -1801,6 +2043,9 @@ static void __exit fuse_exit(void)
  	fuse_ctl_cleanup();
  	fuse_sysfs_cleanup();
  	fuse_fs_cleanup();

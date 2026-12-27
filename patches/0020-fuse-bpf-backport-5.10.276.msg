@@ -15,3 +15,7 @@ Obtains the FUSE program directly from struct file via
 bpf_prog_get_type_file() (no temporary fd), keeping the caller's fput()
 reference; the helper is internal (not exported) and FUSE_BPF now depends
 on BPF_SYSCALL.
+
+/sys/fs/fuse/features/fuse_bpf and the BPF_PROG_TYPE_FUSE sysfs attributes are
+only registered when CONFIG_FUSE_BPF=y, so userspace does not probe
+FUSE-BPF support when the feature is compiled out.
