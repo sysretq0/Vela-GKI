@@ -1,0 +1,13 @@
+/common/
+/build/
+/configs/
+/tools/
+/prebuilts/
+/prebuilts-master/
+/toolchain/
+/out/
+/shim/
+/gki-local.config
+*.log
+patches/*.rej
+host_tools
