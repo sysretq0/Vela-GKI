@@ -3,4 +3,5 @@
 0011-tools-resolve_btfids-inherit-host-linker-flags.patch tools: bpf: resolve_btfids: inherit host cflags and ldflags
 0020-fuse-bpf-backport-5.10.276.patch fs: fuse: backport FUSE-BPF support to Linux 5.10
 0025-tcp-bbrv3-backport-5.10.patch net: tcp: backport BBRv3 congestion control
+0027-ntsync-backport-5.10.patch misc: backport NT synchronization primitive driver (ntsync)
 0030-vela-brand-uname.patch scripts: setlocalversion: append Vela-GKI to kernel release

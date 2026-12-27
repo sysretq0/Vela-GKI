@@ -175,6 +175,7 @@ jobs:
           check 'CONFIG_NET_SCH_CAKE=y'
           check 'CONFIG_IP_SET=y'
           check 'CONFIG_NETFILTER_XT_SET=y'
+          check 'CONFIG_NTSYNC=y'
           NM="$PWD/toolchain/clang-r639965/bin/llvm-nm"
           OD="$PWD/toolchain/clang-r639965/bin/llvm-objdump"
           "$NM" out/android12-5.10/common/vmlinux | grep -Eq ' [A-Za-z] __stack_chk_guard$'
