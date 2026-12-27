@@ -321,12 +321,6 @@ jobs:
           KREL="$(cat dist/kernel.release)"
           mkdir -p release
           cp "ak3zip/Vela-GKI-${COMMON_BRANCH}-AnyKernel3.zip" "release/Vela-GKI-${TAG}-AnyKernel3.zip"
-          cp dist/Image "release/Vela-GKI-${TAG}-Image"
-          cp dist/System.map "release/Vela-GKI-${TAG}-System.map"
-          for f in abi.xml abi.prop abi_symbollist kernel-headers.tar.gz; do
-            [ -f "dist/$f" ] && cp "dist/$f" "release/"
-          done
-          (cd release && sha256sum -- * > SHA256SUMS)
           NOTES="${RUNNER_TEMP}/NOTES.md"
           sed -e "s|@TAG@|${TAG}|g" \
               -e "s|@KREL@|${KREL}|g" \
@@ -376,10 +370,10 @@ jobs:
           ## Assets
 
           - `Vela-GKI-@TAG@-AnyKernel3.zip` - flashable kernel package
-          - `Vela-GKI-@TAG@-Image` / `Vela-GKI-@TAG@-System.map` - raw kernel artifacts
-          - `abi.xml`, `abi.prop`, `abi_symbollist` - KMI artifacts
-          - `kernel-headers.tar.gz` - kernel headers for module building (when present)
-          - `SHA256SUMS` - checksums for all assets
+
+          Raw kernel artifacts (`Image`, `System.map`, ABI/KMI files, kernel
+          headers) are kept in the workflow run's build artifacts and are not
+          published as release assets.
 
           Issues and feedback: https://github.com/@REPO@/issues
           EOF
