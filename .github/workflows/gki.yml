@@ -1,0 +1,127 @@
+name: GKI build (clang 24, no repo sync)
+
+on:
+  workflow_dispatch:
+    inputs:
+      common_branch:
+        description: 'kernel/common branch/tag'
+        default: 'android12-5.10-lts'
+        type: string
+      lto:
+        description: 'LTO mode'
+        default: 'thin'
+        type: choice
+        options: [thin, none, full]
+
+env:
+  CLANG_VERSION: r639965
+  COMMON_BRANCH: ${{ inputs.common_branch || 'android12-5.10-lts' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rsync bison flex libelf-dev libssl-dev \
+            ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev
+
+      - name: Restore slim AOSP Clang cache
+        id: clang-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-${{ runner.os }}
+
+      - name: Restore ccache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-gki-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            ccache-gki-${{ runner.os }}-${{ github.ref_name }}-
+            ccache-gki-${{ runner.os }}-
+
+      - name: Configure ccache
+        run: |
+          mkdir -p ~/.cache/ccache
+          ccache --set-config=max_size=2.0G
+          ccache --set-config=compression=true
+          ccache --set-config=base_dir="$GITHUB_WORKSPACE"
+          ccache --set-config=compiler_check="%compiler% --version"
+          ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
+          ccache -z
+
+      - name: Build pahole 1.31 (needed for BTF on 5.10)
+        run: |
+          git clone --depth 1 --branch v1.31 https://github.com/acmel/dwarves.git "$HOME/dwarves"
+          cmake -S "$HOME/dwarves" -B "$HOME/dwarves/build" -D__LIB=lib \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/pahole"
+          cmake --build "$HOME/dwarves/build" -j"$(nproc)" --target pahole
+          mkdir -p "$HOME/pahole/bin" "$HOME/pahole/lib"
+          cp "$HOME/dwarves/build/pahole" "$HOME/pahole/bin/"
+          cp -a "$HOME/dwarves/build"/libdwarves*.so* "$HOME/pahole/lib/"
+          rm -f build/build-tools/path/linux-x86/pahole
+          {
+            printf '#!/bin/sh\n'
+            printf 'LD_LIBRARY_PATH="%s:${LD_LIBRARY_PATH}" exec "%s" --skip_encoding_btf_enum64 --skip_encoding_btf_decl_tag --skip_encoding_btf_type_tag "$@"\n' "$HOME/pahole/lib" "$HOME/pahole/bin/pahole"
+          } > build/build-tools/path/linux-x86/pahole
+          chmod +x build/build-tools/path/linux-x86/pahole
+          build/build-tools/path/linux-x86/pahole --version
+
+      - name: Bootstrap (depth-1 clones, no repo sync)
+        env:
+          COMMON_BRANCH: ${{ env.COMMON_BRANCH }}
+          CLANG_VERSION: ${{ env.CLANG_VERSION }}
+        run: ./bootstrap-gki.sh
+
+      - name: Save slim AOSP Clang cache
+        if: steps.clang-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: toolchain/clang-${{ env.CLANG_VERSION }}
+          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-${{ runner.os }}
+
+      # Hermetic build.sh: pinned prebuilts from the depth-1 clones, clang 24
+      # from gki-local.config. rsync shim keeps the host_tools symlink happy.
+      - name: Build GKI
+        env:
+          CCACHE_BASEDIR: ${{ github.workspace }}
+          CCACHE_NOHASHDIR: "true"
+        run: |
+          export PATH="$PWD/shim:$PATH"
+          export CCACHE=1
+          BUILD_CONFIG_FRAGMENTS=gki-local.config \
+          BUILD_CONFIG=common/build.config.gki.aarch64 \
+          LTO=${{ inputs.lto || 'thin' }} \
+          SKIP_VENDOR_BOOT=1 \
+          SKIP_EXT_MODULES=1 \
+          SKIP_CP_KERNEL_HDR=1 \
+          build/build.sh -j"$(nproc)"
+
+      - name: Upload dist
+        uses: actions/upload-artifact@v6
+        with:
+          name: gki-${{ env.COMMON_BRANCH }}-dist
+          path: out/android12-5.10/dist
+          if-no-files-found: error
+      - name: Package AnyKernel3
+        run: |
+          git clone --depth 1 -b gki-2.0 https://github.com/WildKernels/AnyKernel3.git "$RUNNER_TEMP/ak3"
+          rm -rf "$RUNNER_TEMP/ak3/.git" "$RUNNER_TEMP/ak3/banner"
+          cp anykernel.sh "$RUNNER_TEMP/ak3/anykernel.sh"
+          cp out/android12-5.10/dist/Image "$RUNNER_TEMP/ak3/Image"
+          chmod +x "$RUNNER_TEMP/ak3/anykernel.sh" "$RUNNER_TEMP/ak3/META-INF/com/google/android/update-binary"
+          (cd "$RUNNER_TEMP/ak3" && zip -qr9 "$GITHUB_WORKSPACE/GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip" .)
+
+      - name: Upload AnyKernel3
+        uses: actions/upload-artifact@v6
+        with:
+          name: GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
+          path: GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
+          if-no-files-found: error
+
