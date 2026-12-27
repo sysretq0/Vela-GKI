@@ -181,6 +181,13 @@ jobs:
           "$NM" out/android12-5.10/common/vmlinux | grep -E ' [A-Za-z] __stack_chk_guard$' >/dev/null
           "$OD" -h out/android12-5.10/common/vmlinux | grep -F '.BTF ' >/dev/null
 
+      - name: Export kernel release (uname -r)
+        run: |
+          set -euo pipefail
+          cp out/android12-5.10/common/include/config/kernel.release \
+            out/android12-5.10/dist/kernel.release
+          cat out/android12-5.10/dist/kernel.release
+
       - name: ccache statistics
         if: always()
         run: |
@@ -251,6 +258,7 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
+          KREL="$(cat dist/kernel.release)"
           mkdir -p release
           cp "ak3zip/Vela-GKI-${COMMON_BRANCH}-AnyKernel3.zip" "release/Vela-GKI-${TAG}-AnyKernel3.zip"
           cp dist/Image "release/Vela-GKI-${TAG}-Image"
@@ -263,7 +271,7 @@ jobs:
           {
             echo "Vela-GKI ${TAG}"
             echo
-            echo "Kernel: 5.10.276-android12-9 + Vela-GKI"
+            echo "Kernel: ${KREL}"
             echo "Commit: ${GITHUB_SHA}"
             echo
             echo "## Changes"
