@@ -68,7 +68,12 @@ anykernel.sh         AnyKernel3 install script
 
 ## Credits
 
-- [Android Common Kernel](https://android.googlesource.com/kernel/common/)
+- [Android Common Kernel](https://android.googlesource.com/kernel/common/) and
+  its `android13-5.10` Multi-Gen LRU backport (Yu Zhao's MGLRU)
+- [lifeats666ln/kernel_common-5.10](https://github.com/lifeats666ln/kernel_common-5.10)
+  for the MGLRU ABI-restoration commits for `android12-5.10`
+- [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)
+  for the BBRv3 and NTSync 5.10 backports
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) and the
   [WildKernels GKI template](https://github.com/WildKernels/AnyKernel3)
 - FUSE-BPF 5.10 backport and BTF build fixes from
