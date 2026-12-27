@@ -39,7 +39,7 @@ jobs:
             ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev
 
       - name: Configure zram + swap for LTO full
-        if: ${{ inputs.lto == 'full' }}
+        if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.lto == 'full' }}
         run: |
           set -euxo pipefail
           # 16G zram (fast compressed swap) + 8G disk swap for the LTO link peak.
@@ -178,7 +178,7 @@ jobs:
         run: |
           BUILD_CONFIG_FRAGMENTS=gki-local.config \
           BUILD_CONFIG=common/build.config.gki.aarch64 \
-          LTO=${{ inputs.lto || 'thin' }} \
+          LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'full' || inputs.lto || 'thin' }} \
           SKIP_VENDOR_BOOT=1 \
           SKIP_EXT_MODULES=1 \
           SKIP_CP_KERNEL_HDR=1 \
