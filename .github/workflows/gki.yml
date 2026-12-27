@@ -234,6 +234,8 @@ jobs:
           check 'CONFIG_IP_SET=y'
           check 'CONFIG_NETFILTER_XT_SET=y'
           check 'CONFIG_NTSYNC=y'
+          check 'CONFIG_LRU_GEN=y'
+          check 'CONFIG_LRU_GEN_ENABLED=y'
           NM="$PWD/toolchain/clang-r639965/bin/llvm-nm"
           OD="$PWD/toolchain/clang-r639965/bin/llvm-objdump"
           "$NM" out/android12-5.10/common/vmlinux | grep -E ' [A-Za-z] __stack_chk_guard$' >/dev/null

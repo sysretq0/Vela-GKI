@@ -1,0 +1,18 @@
+mm: multi-gen LRU backport for android12-5.10
+
+Backports the Multi-Gen LRU reclaim implementation to Android 12 5.10,
+following the Google ACK android13-5.10 MGLRU series (Yu Zhao's v14
+backport, Android MGLRU tweaks, and later fixes through 2026) and the
+android12-5.10 ABI-restoration commits from lifeats666ln/kernel_common-5.10.
+
+The struct-layout fixups keep prebuilt vendor modules working:
+- append new MGLRU members at the end of existing structs;
+- keep the per-lruvec state at the tail of mem_cgroup_per_node and
+  pglist_data, leaving struct lruvec and struct mem_cgroup layouts intact;
+- allocate per-mm state separately and store the pointer in the
+  mm_struct ANDROID_KABI_RESERVE(1) slot;
+- hide new members/includes from genksyms so existing symbol CRCs stay
+  unchanged.
+
+Device-tree/config changes from the source branch are dropped in favour
+of features.fragment (CONFIG_LRU_GEN=y, CONFIG_LRU_GEN_ENABLED=y).
