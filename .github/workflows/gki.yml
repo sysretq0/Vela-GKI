@@ -259,6 +259,7 @@ jobs:
             [ -f "dist/$f" ] && cp "dist/$f" "release/"
           done
           (cd release && sha256sum -- * > SHA256SUMS)
+          NOTES="${RUNNER_TEMP}/NOTES.md"
           {
             echo "Vela-GKI ${TAG}"
             echo
@@ -273,9 +274,19 @@ jobs:
             echo "- Vela-GKI-${TAG}-Image / System.map - raw kernel artifacts"
             echo "- abi.xml, abi.prop, abi_symbollist - KMI artifacts"
             echo "- SHA256SUMS - checksums"
-          } > release/NOTES.md
+          } > "${NOTES}"
 
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" release/* --title "Vela-GKI ${GITHUB_REF_NAME}" --notes-file release/NOTES.md
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          NOTES="${RUNNER_TEMP}/NOTES.md"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" release/* --clobber
+            gh release edit "${TAG}" --title "Vela-GKI ${TAG}" --notes-file "${NOTES}"
+          else
+            gh release create "${TAG}" release/* --verify-tag \
+              --title "Vela-GKI ${TAG}" --notes-file "${NOTES}"
+          fi
