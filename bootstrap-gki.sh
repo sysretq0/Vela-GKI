@@ -127,7 +127,7 @@ chmod +x shim/rsync
 cat > gki-local.config <<EOF
 # Sourced after build.config.common, so this overrides its clang pin.
 CLANG_PREBUILT_BIN=prebuilts-master/clang/host/linux-x86/clang-${CLANG_VERSION}/bin
-ADDITIONAL_HOST_TOOLS="\${ADDITIONAL_HOST_TOOLS} dd"
+ADDITIONAL_HOST_TOOLS="\${ADDITIONAL_HOST_TOOLS} dd ccache"
 # Merge the BPF/BTF config fragment after defconfig (build.sh runs with O=\${OUT_DIR}/common).
 POST_DEFCONFIG_CMDS='( cd \${KERNEL_DIR} && scripts/kconfig/merge_config.sh -m -O \${OUT_DIR} \${OUT_DIR}/.config \${ROOT_DIR}/btf.fragment && make O=\${OUT_DIR} ARCH=arm64 olddefconfig )'
 EOF
