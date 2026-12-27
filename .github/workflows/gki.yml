@@ -58,11 +58,16 @@ jobs:
           else
             echo "zram unavailable; continuing with disk swap only" >&2
           fi
-          sudo rm -f /swapfile
-          sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=none
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile >/dev/null
-          sudo swapon --priority 10 /swapfile
+          # /swapfile on the runner is already an active swapfile; a swapped-on
+          # file cannot be unlinked (kernel returns EPERM for IS_SWAPFILE), so
+          # use a separate path for the extra 8G.
+          SWAPFILE=/swapfile-vela
+          sudo swapoff "$SWAPFILE" 2>/dev/null || true
+          sudo rm -f "$SWAPFILE" 2>/dev/null || true
+          sudo dd if=/dev/zero of="$SWAPFILE" bs=1M count=8192 status=none
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE" >/dev/null
+          sudo swapon --priority 10 "$SWAPFILE"
           sudo sysctl -w vm.swappiness=150
           sudo sysctl -w vm.page-cluster=0
           free -h
