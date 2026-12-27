@@ -52,8 +52,13 @@ clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
 # is committed in `common` so the build version has no -dirty suffix.
 commit_common() {
   git -C common add -A
-  git -C common -c user.name="$BRAND" -c user.email="vela-gki@localhost" \
-    -c commit.gpgsign=false commit -q -m "$1"
+  if [ -n "${2:-}" ] && [ -f "$2" ]; then
+    git -C common -c user.name="$BRAND" -c user.email="vela-gki@localhost" \
+      -c commit.gpgsign=false commit -q -m "$1" -m "$(cat "$2")"
+  else
+    git -C common -c user.name="$BRAND" -c user.email="vela-gki@localhost" \
+      -c commit.gpgsign=false commit -q -m "$1"
+  fi
 }
 if [ -d patches ] && [ -f patches/series ]; then
   while read -r pf subject; do
@@ -63,7 +68,7 @@ if [ -d patches ] && [ -f patches/series ]; then
     if git -C common apply --check "$ROOT/patches/$pf" 2>/dev/null; then
       echo "== apply $pf"
       git -C common apply "$ROOT/patches/$pf"
-      commit_common "$subject"
+      commit_common "$subject" "$ROOT/patches/${pf%.patch}.msg"
     fi
   done < patches/series
   # Commit anything already applied by an older bootstrap.

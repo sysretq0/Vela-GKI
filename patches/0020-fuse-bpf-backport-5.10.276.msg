@@ -1,0 +1,12 @@
+Backport of the FUSE-BPF implementation from Android Common Kernel
+android13-5.10 to android12-5.10 (5.10.276). It is not upstream and is not
+part of Google's android12-5.10 GKI; CONFIG_FUSE_BPF stays disabled by
+default in btf.fragment and can be enabled by devices that use it.
+
+KMI note: the new BPF_PROG_TYPE_FUSE enum member in
+include/uapi/linux/bpf.h is wrapped in #ifndef __GENKSYMS__ so genksyms
+does not change the checksums of existing bpf exports (the strict GKI
+symbol-list check still passes).
+
+Also corrects the FUSE passthrough fops check to
+!(write_iter || (mnt_flags & MNT_READONLY)).
