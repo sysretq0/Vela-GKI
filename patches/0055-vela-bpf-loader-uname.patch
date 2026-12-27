@@ -1,0 +1,46 @@
+diff --git a/kernel/sys.c b/kernel/sys.c
+index 393b76b..f840260 100644
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -17,6 +17,7 @@
+ #include <linux/perf_event.h>
+ #include <linux/resource.h>
+ #include <linux/kernel.h>
++#include <linux/string.h>
+ #include <linux/workqueue.h>
+ #include <linux/capability.h>
+ #include <linux/device.h>
+@@ -1274,6 +1275,24 @@ static int override_release(char __user *release, size_t len)
+ 	return ret;
+ }
+ 
++/*
++ * Android 17 QPR2's BPF loaders (NetBpfLoad, bpfloader, uprobestatsbpfload)
++ * refuse to run on kernels below 5.15 even when the BPF helpers they need
++ * are backported.  Report a 5.15 release only to those root loader processes;
++ * the kernel's own utsname (module vermagic and everything else) is untouched.
++ */
++static bool vela_bpf_loader_uname(void)
++{
++	const char *comm = current->comm;
++
++	if (!uid_eq(current_euid(), GLOBAL_ROOT_UID))
++		return false;
++
++	return !strcmp(comm, "netbpfload") ||
++	       !strcmp(comm, "bpfloader") ||
++	       !strcmp(comm, "uprobestatsbpfl");
++}
++
+ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
+ {
+ 	struct new_utsname tmp;
+@@ -1281,6 +1300,8 @@ SYSCALL_DEFINE1(newuname, struct new_utsname __user *, name)
+ 	down_read(&uts_sem);
+ 	memcpy(&tmp, utsname(), sizeof(tmp));
+ 	up_read(&uts_sem);
++	if (vela_bpf_loader_uname())
++		memcpy(tmp.release, "5.15.148-vela", sizeof("5.15.148-vela"));
+ 	if (copy_to_user(name, &tmp, sizeof(tmp)))
+ 		return -EFAULT;
+ 

@@ -6,3 +6,7 @@
 0027-ntsync-backport-5.10.patch misc: backport NT synchronization primitive driver (ntsync)
 0028-mglru-backport-5.10.patch mm: multi-gen LRU backport for android12-5.10
 0030-vela-brand-uname.patch scripts: setlocalversion: append Vela-GKI to kernel release
+0040-bpf-netns-cookie-cgroup-sockopt.patch bpf: allow bpf_get_netns_cookie in CGROUP_SOCKOPT
+0045-bpf-netns-cookie-sock-ops.patch bpf: allow bpf_get_netns_cookie in SOCK_OPS
+0050-bpf-bind-no-cap-net-bind-service.patch bpf: allow bind hooks to bypass CAP_NET_BIND_SERVICE
+0055-vela-bpf-loader-uname.patch kernel: report 5.15 to Android 17 BPF loaders

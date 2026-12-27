@@ -18,6 +18,9 @@ touching vendor modules or the vendor_boot image.
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
 - FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
 - Strict GKI KMI symbol check passing on every build
+- Android 17 QPR2 (and 16 QPR2) BPF compatibility: 5.15 netns-cookie and
+  bind-flag helper backports plus a loader-only 5.15 `uname` override, so
+  a stock QPR2 ROM boots on 5.10 (see `docs/ANDROID17-QPR2-BPF.md`)
 - Flashable AnyKernel3 zip (slot-aware, keeps boot ramdisk)
 
 ## Requirements
