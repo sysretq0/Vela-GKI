@@ -28,8 +28,9 @@ implementation for Android 12 / Linux 5.10.
 - `CONFIG_LRU_GEN=y`
 - `CONFIG_LRU_GEN_ENABLED=y` (MGLRU is enabled by default)
 - Runtime kill switch: `/sys/kernel/mm/lru_gen/enabled`
-  (`0x0007` = main switch + leaf/non-leaf accessed-bit clearing;
-  write `0` to fall back to the classic active/inactive LRU)
+  (expected value is `0x0003`: main switch + leaf accessed-bit clearing;
+  the non-leaf bit `0x0004` is not enabled, so don't expect `0x0007`.
+  Write `0` to fall back to the classic active/inactive LRU)
 - Root-only debugfs: `/sys/kernel/debug/lru_gen` (working-set estimation
   and proactive reclaim)
 
