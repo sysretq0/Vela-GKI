@@ -1,29 +1,5 @@
-diff --git a/arch/arm64/configs/gki_defconfig b/arch/arm64/configs/gki_defconfig
-index 3bed8f86b184..5750736866a8 100644
---- a/arch/arm64/configs/gki_defconfig
-+++ b/arch/arm64/configs/gki_defconfig
-@@ -578,6 +578,7 @@ CONFIG_QUOTA=y
- CONFIG_QFMT_V2=y
- CONFIG_FUSE_FS=y
- CONFIG_VIRTIO_FS=y
-+CONFIG_FUSE_BPF=y
- CONFIG_OVERLAY_FS=y
- CONFIG_INCREMENTAL_FS=y
- CONFIG_MSDOS_FS=y
-diff --git a/arch/x86/configs/gki_defconfig b/arch/x86/configs/gki_defconfig
-index 196e4c4c1645..88817c02263a 100644
---- a/arch/x86/configs/gki_defconfig
-+++ b/arch/x86/configs/gki_defconfig
-@@ -510,6 +510,7 @@ CONFIG_QUOTA=y
- CONFIG_QFMT_V2=y
- CONFIG_FUSE_FS=y
- CONFIG_VIRTIO_FS=y
-+CONFIG_FUSE_BPF=y
- CONFIG_OVERLAY_FS=y
- CONFIG_INCREMENTAL_FS=y
- CONFIG_MSDOS_FS=y
 diff --git a/fs/fuse/Kconfig b/fs/fuse/Kconfig
-index 40ce9a1c12e5..d6bd90b5c38a 100644
+index 40ce9a1c1..d6bd90b5c 100644
 --- a/fs/fuse/Kconfig
 +++ b/fs/fuse/Kconfig
 @@ -52,3 +52,11 @@ config FUSE_DAX
@@ -39,7 +15,7 @@ index 40ce9a1c12e5..d6bd90b5c38a 100644
 +	  Extends FUSE by adding BPF to prefilter calls and potentially pass to a
 +	  backing file system
 diff --git a/fs/fuse/Makefile b/fs/fuse/Makefile
-index 20ed23aa16fa..7bd922ff8604 100644
+index 20ed23aa1..7bd922ff8 100644
 --- a/fs/fuse/Makefile
 +++ b/fs/fuse/Makefile
 @@ -7,8 +7,8 @@ obj-$(CONFIG_FUSE_FS) += fuse.o
@@ -55,7 +31,7 @@ index 20ed23aa16fa..7bd922ff8604 100644
  virtiofs-y := virtio_fs.o
 diff --git a/fs/fuse/backing.c b/fs/fuse/backing.c
 new file mode 100644
-index 000000000000..de5431194d82
+index 000000000..de5431194
 --- /dev/null
 +++ b/fs/fuse/backing.c
 @@ -0,0 +1,2555 @@
@@ -2615,7 +2591,7 @@ index 000000000000..de5431194d82
 +	return res;
 +}
 diff --git a/fs/fuse/control.c b/fs/fuse/control.c
-index cc71d39a4c83..7bd3c1f727d1 100644
+index cc71d39a4..7bd3c1f72 100644
 --- a/fs/fuse/control.c
 +++ b/fs/fuse/control.c
 @@ -395,7 +395,7 @@ int __init fuse_ctl_init(void)
@@ -2628,7 +2604,7 @@ index cc71d39a4c83..7bd3c1f727d1 100644
  	unregister_filesystem(&fuse_ctl_fs_type);
  }
 diff --git a/fs/fuse/dev.c b/fs/fuse/dev.c
-index 624117a7fc1f..42dbca9d9231 100644
+index 624117a7f..42dbca9d9 100644
 --- a/fs/fuse/dev.c
 +++ b/fs/fuse/dev.c
 @@ -245,6 +245,11 @@ void fuse_queue_forget(struct fuse_conn *fc, struct fuse_forget_link *forget,
@@ -2727,7 +2703,7 @@ index 624117a7fc1f..42dbca9d9231 100644
  	clear_bit(FR_LOCKED, &req->flags);
  	if (!fpq->connected)
 diff --git a/fs/fuse/dir.c b/fs/fuse/dir.c
-index 55d908fd735f..d12a5c528948 100644
+index 55d908fd7..d12a5c528 100644
 --- a/fs/fuse/dir.c
 +++ b/fs/fuse/dir.c
 @@ -8,8 +8,10 @@
@@ -3657,7 +3633,7 @@ index 55d908fd735f..d12a5c528948 100644
  
  static const struct inode_operations fuse_dir_inode_operations = {
 diff --git a/fs/fuse/file.c b/fs/fuse/file.c
-index 336523e4d72a..0ce4731d07b7 100644
+index 336523e4d..0ce4731d0 100644
 --- a/fs/fuse/file.c
 +++ b/fs/fuse/file.c
 @@ -8,6 +8,7 @@
@@ -4037,7 +4013,7 @@ index 336523e4d72a..0ce4731d07b7 100644
  		return -EOPNOTSUPP;
  
 diff --git a/fs/fuse/fuse_i.h b/fs/fuse/fuse_i.h
-index 352b23fa0d96..4afdf50a8d31 100644
+index 352b23fa0..4afdf50a8 100644
 --- a/fs/fuse/fuse_i.h
 +++ b/fs/fuse/fuse_i.h
 @@ -13,8 +13,11 @@
@@ -4918,7 +4894,7 @@ index 352b23fa0d96..4afdf50a8d31 100644
 +
  #endif /* _FS_FUSE_I_H */
 diff --git a/fs/fuse/inode.c b/fs/fuse/inode.c
-index 129ff179b452..aa260d9966ed 100644
+index 129ff179b..aa260d996 100644
 --- a/fs/fuse/inode.c
 +++ b/fs/fuse/inode.c
 @@ -51,8 +51,6 @@ MODULE_PARM_DESC(max_user_congthresh,
@@ -5577,7 +5553,7 @@ index 129ff179b452..aa260d9966ed 100644
  }
  
 diff --git a/fs/fuse/passthrough.c b/fs/fuse/passthrough.c
-index 83125de0bfdc..1845e05db2da 100644
+index 83125de0b..5819b25c1 100644
 --- a/fs/fuse/passthrough.c
 +++ b/fs/fuse/passthrough.c
 @@ -34,7 +34,7 @@ static void fuse_file_accessed(struct file *dst_file, struct file *src_file)
@@ -5594,13 +5570,13 @@ index 83125de0bfdc..1845e05db2da 100644
  
  	if (!passthrough_filp->f_op->read_iter ||
 -	    !passthrough_filp->f_op->write_iter) {
-+	    !((passthrough_filp->f_path.mnt->mnt_flags | MNT_READONLY) ||
-+	       passthrough_filp->f_op->write_iter)) {
++	    !(passthrough_filp->f_op->write_iter ||
++	      (passthrough_filp->f_path.mnt->mnt_flags & MNT_READONLY))) {
  		pr_err("FUSE: passthrough file misses file operations.\n");
  		res = -EBADF;
  		goto err_free_file;
 diff --git a/fs/fuse/readdir.c b/fs/fuse/readdir.c
-index 0e4a2681515f..cf5bec721007 100644
+index 0e4a26815..cf5bec721 100644
 --- a/fs/fuse/readdir.c
 +++ b/fs/fuse/readdir.c
 @@ -20,6 +20,8 @@ static bool fuse_use_readdirplus(struct inode *dir, struct dir_context *ctx)
@@ -5640,7 +5616,7 @@ index 0e4a2681515f..cf5bec721007 100644
  		return -EIO;
  
 diff --git a/fs/fuse/xattr.c b/fs/fuse/xattr.c
-index b17cb7224144..3abdf0e2be89 100644
+index b17cb7224..3abdf0e2b 100644
 --- a/fs/fuse/xattr.c
 +++ b/fs/fuse/xattr.c
 @@ -113,6 +113,17 @@ ssize_t fuse_listxattr(struct dentry *entry, char *list, size_t size)
@@ -5705,7 +5681,7 @@ index b17cb7224144..3abdf0e2be89 100644
  		return -EIO;
  
 diff --git a/fs/notify/inotify/inotify_user.c b/fs/notify/inotify/inotify_user.c
-index fcc77bf5abd3..2bbc5a61df08 100644
+index fcc77bf5a..2bbc5a61d 100644
 --- a/fs/notify/inotify/inotify_user.c
 +++ b/fs/notify/inotify/inotify_user.c
 @@ -700,7 +700,7 @@ SYSCALL_DEFINE3(inotify_add_watch, int, fd, const char __user *, pathname,
@@ -5738,7 +5714,7 @@ index fcc77bf5abd3..2bbc5a61df08 100644
  fput_and_out:
  	fdput(f);
 diff --git a/include/linux/bpf_types.h b/include/linux/bpf_types.h
-index 2bb5801b5887..2d8b63574aa8 100644
+index 2bb5801b5..2d8b63574 100644
 --- a/include/linux/bpf_types.h
 +++ b/include/linux/bpf_types.h
 @@ -77,6 +77,9 @@ BPF_PROG_TYPE(BPF_PROG_TYPE_LSM, lsm,
@@ -5752,7 +5728,7 @@ index 2bb5801b5887..2d8b63574aa8 100644
  BPF_MAP_TYPE(BPF_MAP_TYPE_ARRAY, array_map_ops)
  BPF_MAP_TYPE(BPF_MAP_TYPE_PERCPU_ARRAY, percpu_array_map_ops)
 diff --git a/include/linux/fsnotify.h b/include/linux/fsnotify.h
-index 4fb0a457d4de..c91f4803072e 100644
+index 4fb0a457d..c91f48030 100644
 --- a/include/linux/fsnotify.h
 +++ b/include/linux/fsnotify.h
 @@ -93,6 +93,25 @@ static inline int fsnotify_file(struct file *file, __u32 mask)
@@ -5782,7 +5758,7 @@ index 4fb0a457d4de..c91f4803072e 100644
  }
  
 diff --git a/include/uapi/linux/bpf.h b/include/uapi/linux/bpf.h
-index 2292fb44bbac..b3d36c12ef39 100644
+index 2292fb44b..b3d36c12e 100644
 --- a/include/uapi/linux/bpf.h
 +++ b/include/uapi/linux/bpf.h
 @@ -199,6 +199,9 @@ enum bpf_prog_type {
@@ -5796,7 +5772,7 @@ index 2292fb44bbac..b3d36c12ef39 100644
  
  enum bpf_attach_type {
 diff --git a/include/uapi/linux/fuse.h b/include/uapi/linux/fuse.h
-index bf3c62dd7112..1ee26321b145 100644
+index bf3c62dd7..1ee26321b 100644
 --- a/include/uapi/linux/fuse.h
 +++ b/include/uapi/linux/fuse.h
 @@ -516,6 +516,23 @@ struct fuse_entry_out {
@@ -5914,7 +5890,7 @@ index bf3c62dd7112..1ee26321b145 100644
 +
  #endif /* _LINUX_FUSE_H */
 diff --git a/kernel/bpf/Makefile b/kernel/bpf/Makefile
-index c1b9f71ee6aa..bfdc63dc74db 100644
+index c1b9f71ee..bfdc63dc7 100644
 --- a/kernel/bpf/Makefile
 +++ b/kernel/bpf/Makefile
 @@ -36,3 +36,6 @@ obj-$(CONFIG_BPF_SYSCALL) += bpf_struct_ops.o
@@ -5926,7 +5902,7 @@ index c1b9f71ee6aa..bfdc63dc74db 100644
 +endif
 diff --git a/kernel/bpf/bpf_fuse.c b/kernel/bpf/bpf_fuse.c
 new file mode 100644
-index 000000000000..00738c84b76e
+index 000000000..00738c84b
 --- /dev/null
 +++ b/kernel/bpf/bpf_fuse.c
 @@ -0,0 +1,72 @@
@@ -6003,7 +5979,7 @@ index 000000000000..00738c84b76e
 +};
 +
 diff --git a/kernel/bpf/btf.c b/kernel/bpf/btf.c
-index 37b9b5eeadc8..195798eb33ed 100644
+index 37b9b5eea..195798eb3 100644
 --- a/kernel/bpf/btf.c
 +++ b/kernel/bpf/btf.c
 @@ -3,6 +3,7 @@

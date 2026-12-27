@@ -1,0 +1,14 @@
+# Boot test checklist
+
+Run before shipping a kernel build.
+
+- Boot to home screen; `dmesg | grep -iE 'fuse|bpf|stack'` has no new errors.
+- `/sdcard` read/write: create, read back, and delete a file; verify
+  `mount | grep fuse` shows the FUSE mount and big files transfer cleanly.
+- AppFuse: install/open an app that uses the FUSE-backed app data path
+  (e.g. a media app with scoped storage) and confirm reads/writes succeed.
+- Vendor modules: `lsmod` lists the stock vendor modules and
+  `dmesg | grep -i 'module'` has no load errors, and Wi-Fi/display/touch work.
+- `adb shell uname -r` reports `5.10.276-android12-9-g…-Vela-GKI`.
+- If `CONFIG_FUSE_BPF` is ever enabled, also run the AppFuse checks above
+  and confirm no `fuse_bpf` WARNs/errors in dmesg.

@@ -5,4 +5,5 @@ CONFIG_UPROBES=y
 CONFIG_UPROBE_EVENTS=y
 CONFIG_FUSE_FS=y
 CONFIG_BPF_SYSCALL=y
-CONFIG_FUSE_BPF=y
+# Droidspaces/containers do not need FUSE-BPF; keep it off by default.
+# CONFIG_FUSE_BPF is not set

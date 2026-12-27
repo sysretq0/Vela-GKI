@@ -1,3 +1,18 @@
+diff --git a/arch/arm64/include/asm/stackprotector.h b/arch/arm64/include/asm/stackprotector.h
+index 33f1bb453..01588ccea 100644
+--- a/arch/arm64/include/asm/stackprotector.h
++++ b/arch/arm64/include/asm/stackprotector.h
+@@ -36,8 +36,8 @@ static __always_inline void boot_init_stack_canary(void)
+ 	canary &= CANARY_MASK;
+ 
+ 	current->stack_canary = canary;
+-	if (!IS_ENABLED(CONFIG_STACKPROTECTOR_PER_TASK))
+-		__stack_chk_guard = current->stack_canary;
++	/* Keep the global canary initialized for modules built with a global guard. */
++	__stack_chk_guard = canary;
+ #endif
+ 	ptrauth_thread_init_kernel(current);
+ 	ptrauth_thread_switch_kernel(current);
 diff --git a/arch/arm64/kernel/process.c b/arch/arm64/kernel/process.c
 index 5c94e65d9..71b125601 100644
 --- a/arch/arm64/kernel/process.c
