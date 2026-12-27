@@ -1,2 +1,6 @@
 # NT synchronization primitives (Wine/Proton/Box64/FEX)
 CONFIG_NTSYNC=y
+
+# Multi-Gen LRU page reclaim
+CONFIG_LRU_GEN=y
+CONFIG_LRU_GEN_ENABLED=y
