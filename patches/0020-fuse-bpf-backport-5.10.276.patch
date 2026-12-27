@@ -4852,7 +4852,7 @@ index 352b23fa0..4afdf50a8 100644
 +
  #endif /* _FS_FUSE_I_H */
 diff --git a/fs/fuse/inode.c b/fs/fuse/inode.c
-index 129ff179b..3c83fec36 100644
+index 129ff179b..28e8894ce 100644
 --- a/fs/fuse/inode.c
 +++ b/fs/fuse/inode.c
 @@ -51,8 +51,6 @@ MODULE_PARM_DESC(max_user_congthresh,
@@ -4984,9 +4984,9 @@ index 129ff179b..3c83fec36 100644
 +
 +	fi->nodeid = fii->nodeid;
 +
- 	return 0;
- }
- 
++	return 0;
++}
++
 +static int fuse_inode_backing_set(struct inode *inode, void *_nodeidp)
 +{
 +	struct fuse_inode_identifier *fii =
@@ -5000,9 +5000,9 @@ index 129ff179b..3c83fec36 100644
 +		ihold(fi->backing_inode);
 +#endif
 +
-+	return 0;
-+}
-+
+ 	return 0;
+ }
+ 
 +struct inode *fuse_iget_backing(struct super_block *sb, u64 nodeid,
 +				struct inode *backing_inode)
 +{
@@ -5457,23 +5457,21 @@ index 129ff179b..3c83fec36 100644
  static int fuse_sysfs_init(void)
  {
  	int err;
-@@ -1741,8 +1962,16 @@ static int fuse_sysfs_init(void)
+@@ -1741,6 +1962,14 @@ static int fuse_sysfs_init(void)
  	if (err)
  		goto out_fuse_unregister;
  
 +#ifdef CONFIG_FUSE_BPF
 +	err = sysfs_create_groups(fuse_kobj, attribute_groups);
-+	if (err)
-+		goto out_fuse_remove_mount_point;
++	if (err) {
++		sysfs_remove_mount_point(fuse_kobj, "connections");
++		goto out_fuse_unregister;
++	}
 +#endif
 +
  	return 0;
  
-+ out_fuse_remove_mount_point:
-+	sysfs_remove_mount_point(fuse_kobj, "connections");
   out_fuse_unregister:
- 	kobject_put(fuse_kobj);
-  out_err:
 @@ -1751,6 +1980,9 @@ static int fuse_sysfs_init(void)
  
  static void fuse_sysfs_cleanup(void)
