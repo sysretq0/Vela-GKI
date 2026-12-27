@@ -56,6 +56,12 @@ jobs:
           ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
           ccache -z
 
+      - name: Bootstrap (depth-1 clones, no repo sync)
+        env:
+          COMMON_BRANCH: ${{ env.COMMON_BRANCH }}
+          CLANG_VERSION: ${{ env.CLANG_VERSION }}
+        run: ./bootstrap-gki.sh
+
       - name: Build pahole 1.31 (needed for BTF on 5.10)
         run: |
           git clone --depth 1 --branch v1.31 https://github.com/acmel/dwarves.git "$HOME/dwarves"
@@ -72,12 +78,6 @@ jobs:
           } > build/build-tools/path/linux-x86/pahole
           chmod +x build/build-tools/path/linux-x86/pahole
           build/build-tools/path/linux-x86/pahole --version
-
-      - name: Bootstrap (depth-1 clones, no repo sync)
-        env:
-          COMMON_BRANCH: ${{ env.COMMON_BRANCH }}
-          CLANG_VERSION: ${{ env.CLANG_VERSION }}
-        run: ./bootstrap-gki.sh
 
       - name: Save slim AOSP Clang cache
         if: steps.clang-cache.outputs.cache-hit != 'true'
