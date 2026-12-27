@@ -12,3 +12,7 @@ Run before shipping a kernel build.
 - `adb shell uname -r` reports `5.10.276-android12-9-g…-Vela-GKI`.
 - If `CONFIG_FUSE_BPF` is ever enabled, also run the AppFuse checks above
   and confirm no `fuse_bpf` WARNs/errors in dmesg.
+
+- `adb shell cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`
+  and `/proc/sys/net/ipv4/tcp_plb_enabled` exists; TCP traffic works with
+  no tcp warnings in dmesg.
