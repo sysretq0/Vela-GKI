@@ -634,10 +634,10 @@ index 3c622af4a..bfd33f536 100644
  	/* Clean up fastopen related fields */
 diff --git a/net/ipv4/tcp_bbr3.c b/net/ipv4/tcp_bbr3.c
 new file mode 100644
-index 000000000..643f53967
+index 000000000..84be3d991
 --- /dev/null
 +++ b/net/ipv4/tcp_bbr3.c
-@@ -0,0 +1,2325 @@
+@@ -0,0 +1,2297 @@
 +/* BBR (Bottleneck Bandwidth and RTT) congestion control
 + *
 + * BBR is a model-based congestion control algorithm that aims for low queues,
@@ -2861,34 +2861,6 @@ index 000000000..643f53967
 +	bbr->undo_inflight_lo	= bbr->inflight_lo;
 +	bbr->undo_inflight_hi	= bbr->inflight_hi;
 +	return tcp_sk(sk)->snd_ssthresh;
-+}
-+
-+static enum tcp_bbr_phase bbr_get_phase(struct bbr3 *bbr)
-+{
-+	switch (bbr->mode) {
-+	case BBR_STARTUP:
-+		return BBR_PHASE_STARTUP;
-+	case BBR_DRAIN:
-+		return BBR_PHASE_DRAIN;
-+	case BBR_PROBE_BW:
-+		break;
-+	case BBR_PROBE_RTT:
-+		return BBR_PHASE_PROBE_RTT;
-+	default:
-+		return BBR_PHASE_INVALID;
-+	}
-+	switch (bbr->cycle_idx) {
-+	case BBR_BW_PROBE_UP:
-+		return BBR_PHASE_PROBE_BW_UP;
-+	case BBR_BW_PROBE_DOWN:
-+		return BBR_PHASE_PROBE_BW_DOWN;
-+	case BBR_BW_PROBE_CRUISE:
-+		return BBR_PHASE_PROBE_BW_CRUISE;
-+	case BBR_BW_PROBE_REFILL:
-+		return BBR_PHASE_PROBE_BW_REFILL;
-+	default:
-+		return BBR_PHASE_INVALID;
-+	}
 +}
 +
 +static void bbr3_set_state(struct sock *sk, u8 new_state)
