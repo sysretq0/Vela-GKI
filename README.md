@@ -11,9 +11,12 @@ touching vendor modules or the vendor_boot image.
 ## Features
 
 - Linux 5.10.x Android Common Kernel (`android12-5.10-lts`, KMI generation 9)
-- Built with AOSP Clang 24.0.1 (`r639965`), ThinLTO
+- Built with AOSP Clang 24.0.1 (`r639965`); ThinLTO for manual builds, full LTO for tagged releases
 - BPF/BTF stack: `CONFIG_DEBUG_INFO_BTF`, BPF events, kprobe/uprobe events
-- FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10
+- BBRv3 + PLB congestion control by default; CAKE, ipset and netfilter helpers
+- NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
+- MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
+- FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
 - Strict GKI KMI symbol check passing on every build
 - Flashable AnyKernel3 zip (slot-aware, keeps boot ramdisk)
 

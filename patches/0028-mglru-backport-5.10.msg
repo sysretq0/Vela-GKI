@@ -16,3 +16,10 @@ The struct-layout fixups keep prebuilt vendor modules working:
 
 Device-tree/config changes from the source branch are dropped in favour
 of features.fragment (CONFIG_LRU_GEN=y, CONFIG_LRU_GEN_ENABLED=y).
+
+Follow-up fixes included:
+- android13-5.10: inc_min_seq() race, per-zone reclaim, skip ineligible CMA pages.
+- mainline: no stack pointers for PUD/PMD walks, avoid nr_scanned underflow
+  in evict_pages().
+Newer mainline MGLRU fixes that depend on post-v14 folio/LRU-refs/memcg
+reparenting refactors are not included; see docs/MGLRU.md.
