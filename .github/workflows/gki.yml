@@ -44,7 +44,7 @@ jobs:
           set -euxo pipefail
           # 16G zram (fast compressed swap) + 8G disk swap for the LTO link peak.
           if sudo modprobe zram num_devices=1 2>/dev/null && [ -b /dev/zram0 ]; then
-            echo 16G | sudo tee /sys/block/zram0/disksize >/dev/null
+            # comp_algorithm must be selected before disksize initializes the device.
             for alg in lz4 zstd lzo-rle; do
               if grep -qw "$alg" /sys/block/zram0/comp_algorithm; then
                 echo "$alg" | sudo tee /sys/block/zram0/comp_algorithm >/dev/null
@@ -52,6 +52,7 @@ jobs:
                 break
               fi
             done
+            echo 16G | sudo tee /sys/block/zram0/disksize >/dev/null
             sudo mkswap /dev/zram0 >/dev/null
             sudo swapon --priority 100 /dev/zram0
           else
