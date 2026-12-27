@@ -38,6 +38,35 @@ jobs:
           sudo apt-get install -y -qq rsync bison flex libelf-dev libssl-dev \
             ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev
 
+      - name: Configure zram + swap for LTO full
+        if: ${{ inputs.lto == 'full' }}
+        run: |
+          set -euxo pipefail
+          # 16G zram (fast compressed swap) + 8G disk swap for the LTO link peak.
+          if sudo modprobe zram num_devices=1 2>/dev/null && [ -b /dev/zram0 ]; then
+            echo 16G | sudo tee /sys/block/zram0/disksize >/dev/null
+            for alg in lz4 zstd lzo-rle; do
+              if grep -qw "$alg" /sys/block/zram0/comp_algorithm; then
+                echo "$alg" | sudo tee /sys/block/zram0/comp_algorithm >/dev/null
+                echo "zram compression: $alg"
+                break
+              fi
+            done
+            sudo mkswap /dev/zram0 >/dev/null
+            sudo swapon --priority 100 /dev/zram0
+          else
+            echo "zram unavailable; continuing with disk swap only" >&2
+          fi
+          sudo rm -f /swapfile
+          sudo dd if=/dev/zero of=/swapfile bs=1M count=8192 status=none
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile >/dev/null
+          sudo swapon --priority 10 /swapfile
+          sudo sysctl -w vm.swappiness=150
+          sudo sysctl -w vm.page-cluster=0
+          free -h
+          swapon --show
+
       - name: Restore pinned prebuilt tools cache
         id: tools-cache
         uses: actions/cache/restore@v6
