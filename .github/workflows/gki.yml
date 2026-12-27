@@ -268,21 +268,61 @@ jobs:
           done
           (cd release && sha256sum -- * > SHA256SUMS)
           NOTES="${RUNNER_TEMP}/NOTES.md"
-          {
-            echo "Vela-GKI ${TAG}"
-            echo
-            echo "Kernel: ${KREL}"
-            echo "Commit: ${GITHUB_SHA}"
-            echo
-            echo "## Changes"
-            git log --pretty='- %s (%h)' -20
-            echo
-            echo "## Assets"
-            echo "- Vela-GKI-${TAG}-AnyKernel3.zip - flash in Kernel Flasher / AnyKernel3"
-            echo "- Vela-GKI-${TAG}-Image / System.map - raw kernel artifacts"
-            echo "- abi.xml, abi.prop, abi_symbollist - KMI artifacts"
-            echo "- SHA256SUMS - checksums"
-          } > "${NOTES}"
+          sed -e "s|@TAG@|${TAG}|g" \
+              -e "s|@KREL@|${KREL}|g" \
+              -e "s|@REPO@|${GITHUB_REPOSITORY}|g" > "${NOTES}" <<'EOF'
+          # Vela-GKI @TAG@
+
+          A custom Android GKI 5.10 kernel built with Clang 24, keeping the stock
+          Android 12-5.10 generation-9 KMI so existing vendor modules continue to
+          load. Flashing replaces only the boot kernel; vendor and system
+          partitions stay untouched.
+
+          **Kernel:** `@KREL@`
+          **KMI:** android12-9 (stock GKI symbol list preserved)
+
+          ## Highlights
+
+          - **BBRv3 by default** - improved TCP throughput and lower latency on
+            Wi-Fi/cellular links, with PLB (pacing/rate sampling). Switch back with
+            `sysctl -w net.ipv4.tcp_congestion_control=cubic`.
+          - **NTSync built in** - `/dev/ntsync` provides fast Windows NT
+            synchronization primitives for Wine, Proton, Box64 and FEX.
+          - **Networking extras** - CAKE qdisc, ipset and netfilter xt_set/connmark,
+            IPv6 NAT/masquerade, and TTL/hop-limit matching helpers for firewall,
+            VPN and tethering setups.
+          - **eBPF/BTF stack** - BTF and tracing support enabled; unprivileged BPF
+            stays disabled by default. The FUSE-BPF backport is compiled out for
+            stock Android behavior.
+          - **Stock KMI and vendor-module compatibility** - no new exported
+            symbols and no ABI layout changes; stock GKI module loading and
+            AVB/dm-verity remain unchanged.
+
+          ## Install
+
+          1. Download `Vela-GKI-@TAG@-AnyKernel3.zip`.
+          2. Flash it with Kernel Flasher (AnyKernel3 mode) or another
+             AnyKernel3-compatible flasher. Keep a backup of your stock boot image.
+          3. Reboot and verify with `adb shell uname -r` - it should report `@KREL@`.
+
+          ## Quick checks
+
+          - `uname -r` reports `@KREL@`.
+          - `/sdcard` read/write works, and display, touch, Wi-Fi and vendor modules
+            behave normally.
+          - `cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`.
+          - `ls -l /dev/ntsync` shows the NTSync device.
+
+          ## Assets
+
+          - `Vela-GKI-@TAG@-AnyKernel3.zip` - flashable kernel package
+          - `Vela-GKI-@TAG@-Image` / `Vela-GKI-@TAG@-System.map` - raw kernel artifacts
+          - `abi.xml`, `abi.prop`, `abi_symbollist` - KMI artifacts
+          - `kernel-headers.tar.gz` - kernel headers for module building (when present)
+          - `SHA256SUMS` - checksums for all assets
+
+          Issues and feedback: https://github.com/@REPO@/issues
+          EOF
 
       - name: Publish GitHub Release
         env:
