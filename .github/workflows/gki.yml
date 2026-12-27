@@ -43,18 +43,40 @@ jobs:
         run: |
           set -euxo pipefail
           # 16G zram (fast compressed swap) + 8G disk swap for the LTO link peak.
-          if sudo modprobe zram num_devices=1 2>/dev/null && [ -b /dev/zram0 ]; then
-            # comp_algorithm must be selected before disksize initializes the device.
-            for alg in lz4 zstd lzo-rle; do
-              if grep -qw "$alg" /sys/block/zram0/comp_algorithm; then
-                echo "$alg" | sudo tee /sys/block/zram0/comp_algorithm >/dev/null
-                echo "zram compression: $alg"
+          ZRAM_DEV=""
+          if sudo modprobe zram num_devices=1 2>/dev/null; then
+            for d in /dev/zram*; do
+              [ -b "$d" ] || continue
+              sz="$(sudo cat "/sys/block/$(basename "$d")/disksize" 2>/dev/null || echo 1)"
+              if [ "$sz" = "0" ]; then
+                ZRAM_DEV="$d"
                 break
               fi
             done
-            echo 16G | sudo tee /sys/block/zram0/disksize >/dev/null
-            sudo mkswap /dev/zram0 >/dev/null
-            sudo swapon --priority 100 /dev/zram0
+            if [ -z "$ZRAM_DEV" ] && [ -e /sys/class/zram-control/hot_add ]; then
+              NEW_ID="$(sudo cat /sys/class/zram-control/hot_add 2>/dev/null || true)"
+              case "$NEW_ID" in
+                ''|*[!0-9]*) NEW_ID="" ;;
+              esac
+              if [ -n "$NEW_ID" ] && [ -b "/dev/zram$NEW_ID" ]; then
+                ZRAM_DEV="/dev/zram$NEW_ID"
+              fi
+            fi
+          fi
+          if [ -n "$ZRAM_DEV" ]; then
+            ZDEV="$(basename "$ZRAM_DEV")"
+            # comp_algorithm must be selected before disksize initializes the device.
+            for alg in lz4 zstd lzo-rle; do
+              if sudo grep -qw "$alg" "/sys/block/$ZDEV/comp_algorithm"; then
+                if echo "$alg" | sudo tee "/sys/block/$ZDEV/comp_algorithm" >/dev/null 2>&1; then
+                  echo "zram compression: $alg"
+                  break
+                fi
+              fi
+            done
+            echo 16G | sudo tee "/sys/block/$ZDEV/disksize" >/dev/null
+            sudo mkswap "$ZRAM_DEV" >/dev/null
+            sudo swapon --priority 100 "$ZRAM_DEV"
           else
             echo "zram unavailable; continuing with disk swap only" >&2
           fi
