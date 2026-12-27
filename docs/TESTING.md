@@ -27,5 +27,7 @@ Run before shipping a kernel build.
 - NTSync: `adb shell ls -l /dev/ntsync` shows the misc device, `dmesg | grep -i ntsync`
   is clean, and a Wine/Proton/Box64 app that uses NT sync objects runs.
 
-- MGLRU: `cat /sys/kernel/mm/lru_gen/enabled` reports `0x0007` (or `0x0001`),
-  memory pressure/swap works with zram, and `dmesg` has no mm/vmscan warnings.
+- MGLRU: `cat /sys/kernel/mm/lru_gen/enabled` reports `0x0007` (or `0x0001`);
+  run memory pressure with zram/swap active, check cgroup/memcg workloads and
+  `dmesg` for mm/vmscan warnings. Test fallback with `echo 0 > /sys/kernel/mm/lru_gen/enabled`.
+  See `docs/MGLRU.md` for the known limitations of this backport.
