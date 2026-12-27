@@ -10,3 +10,8 @@ symbol-list check still passes).
 
 Also corrects the FUSE passthrough fops check to
 !(write_iter || (mnt_flags & MNT_READONLY)).
+
+Obtains the FUSE program directly from struct file via
+bpf_prog_get_type_file() (no temporary fd), keeping the caller's fput()
+reference; the helper is internal (not exported) and FUSE_BPF now depends
+on BPF_SYSCALL.
