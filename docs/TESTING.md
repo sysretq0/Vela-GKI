@@ -23,3 +23,6 @@ Run before shipping a kernel build.
   check `dmesg | grep -iE 'WARNING|BUG|tcp'` stays clean.
 - Network namespaces: `unshare -n true` works and a new netns inherits
   `/proc/sys/net/ipv4/tcp_plb_*` from init_net.
+
+- NTSync: `adb shell ls -l /dev/ntsync` shows the misc device, `dmesg | grep -i ntsync`
+  is clean, and a Wine/Proton/Box64 app that uses NT sync objects runs.
