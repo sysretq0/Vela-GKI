@@ -15,6 +15,7 @@ on:
 
 env:
   CLANG_VERSION: r639965
+  TOOLS_REV: master-kernel-build-2021
   COMMON_BRANCH: ${{ inputs.common_branch || 'android12-5.10-lts' }}
 
 jobs:
@@ -29,6 +30,17 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq rsync bison flex libelf-dev libssl-dev \
             ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev
+
+      - name: Restore pinned prebuilt tools cache
+        id: tools-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            build
+            configs
+            tools/mkbootimg
+            prebuilts
+          key: gki-tools-${{ env.TOOLS_REV }}-v1
 
       - name: Restore slim AOSP Clang cache
         id: clang-cache
@@ -56,13 +68,32 @@ jobs:
           ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
           ccache -z
 
+      - name: Restore pahole cache
+        id: pahole-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/pahole
+          key: pahole-1.31-${{ runner.os }}
+
       - name: Bootstrap (depth-1 clones, no repo sync)
         env:
           COMMON_BRANCH: ${{ env.COMMON_BRANCH }}
           CLANG_VERSION: ${{ env.CLANG_VERSION }}
         run: ./bootstrap-gki.sh
 
+      - name: Save pinned prebuilt tools cache
+        if: steps.tools-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            build
+            configs
+            tools/mkbootimg
+            prebuilts
+          key: gki-tools-${{ env.TOOLS_REV }}-v1
+
       - name: Build pahole 1.31 (needed for BTF on 5.10)
+        if: steps.pahole-cache.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 --branch v1.31 https://github.com/acmel/dwarves.git "$HOME/dwarves"
           cmake -S "$HOME/dwarves" -B "$HOME/dwarves/build" -D__LIB=lib \
@@ -71,6 +102,9 @@ jobs:
           mkdir -p "$HOME/pahole/bin" "$HOME/pahole/lib"
           cp "$HOME/dwarves/build/pahole" "$HOME/pahole/bin/"
           cp -a "$HOME/dwarves/build"/libdwarves*.so* "$HOME/pahole/lib/"
+
+      - name: Install pahole wrapper
+        run: |
           rm -f build/build-tools/path/linux-x86/pahole
           {
             printf '#!/bin/sh\n'
@@ -78,6 +112,13 @@ jobs:
           } > build/build-tools/path/linux-x86/pahole
           chmod +x build/build-tools/path/linux-x86/pahole
           build/build-tools/path/linux-x86/pahole --version
+
+      - name: Save pahole cache
+        if: steps.pahole-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/pahole
+          key: pahole-1.31-${{ runner.os }}
 
       - name: Save slim AOSP Clang cache
         if: steps.clang-cache.outputs.cache-hit != 'true'
@@ -109,6 +150,7 @@ jobs:
           name: Vela-GKI-${{ env.COMMON_BRANCH }}-dist
           path: out/android12-5.10/dist
           if-no-files-found: error
+
       - name: Package AnyKernel3
         run: |
           git clone --depth 1 -b gki-2.0 https://github.com/WildKernels/AnyKernel3.git "$RUNNER_TEMP/ak3"
@@ -124,4 +166,3 @@ jobs:
           name: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
           path: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
           if-no-files-found: error
-

@@ -87,11 +87,17 @@ fi
 # The pruned clang has no host x86_64 runtime (lib/clang/<ver>/lib was removed),
 # so host tools (fixdep etc.) fail to link with --rtlib=compiler-rt. Restore
 # just the host runtime dir + the gcc crt objects lld expects.
-CLIB_DIR="$(echo "$ROOT"/toolchain/clang-"$CLANG_VERSION"/lib/clang/*/lib)"
+CLANG_LIB_ROOT="$ROOT/toolchain/clang-$CLANG_VERSION/lib/clang"
+CLANG_VER_DIR="$(ls -d "$CLANG_LIB_ROOT"/* 2>/dev/null | head -n1 || true)"
+if [ -z "$CLANG_VER_DIR" ]; then
+  echo "FATAL: no lib/clang version dir under $CLANG_LIB_ROOT" >&2
+  exit 1
+fi
+CLIB_DIR="$CLANG_VER_DIR/lib"
 mkdir -p "$CLIB_DIR/x86_64-unknown-linux-gnu"
 if [ ! -f "$CLIB_DIR/x86_64-unknown-linux-gnu/libclang_rt.builtins.a" ]; then
   curl -fsSL --retry 3 \
-    "$GSRC/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/$AOSP_BRANCH/clang-$CLANG_VERSION/lib/clang/$(basename "$(dirname "$CLIB_DIR")")/lib/x86_64-unknown-linux-gnu.tar.gz" \
+    "$GSRC/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/$AOSP_BRANCH/clang-$CLANG_VERSION/lib/clang/$(basename "$CLANG_VER_DIR")/lib/x86_64-unknown-linux-gnu.tar.gz" \
     -o /tmp/x86rt.tgz
   tar -xzf /tmp/x86rt.tgz -C "$CLIB_DIR/x86_64-unknown-linux-gnu"
 fi
