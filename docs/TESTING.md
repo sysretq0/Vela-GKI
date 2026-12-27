@@ -32,3 +32,10 @@ Run before shipping a kernel build.
   run memory pressure with zram/swap active, check cgroup/memcg workloads and
   `dmesg` for mm/vmscan warnings. Test fallback with `echo 0 > /sys/kernel/mm/lru_gen/enabled`.
   See `docs/MGLRU.md` for the known limitations of this backport.
+
+- Android 17 QPR2 BPF compatibility (see `docs/ANDROID17-QPR2-BPF.md`):
+  `dmesg | grep -i bpfloader` has no failures, `logcat -d -s NetBpfLoad:* BpfLoader-rs:*`
+  shows `kver:50f0094` and `Loaded total objects` with no verifier errors,
+  `/sys/fs/bpf/netd_shared/prog_netd_sockops_prog` and `prog_netd_bind4_inet4_bind`
+  exist, netd does not abort, and DNS/network work. `adb shell uname -r` still
+  reports `5.10.276-android12-9-...-Vela-GKI`; only the BPF loader processes see 5.15.
