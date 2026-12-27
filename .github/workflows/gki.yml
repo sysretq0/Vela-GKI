@@ -160,7 +160,7 @@ jobs:
           NM="$PWD/toolchain/clang-r639965/bin/llvm-nm"
           OD="$PWD/toolchain/clang-r639965/bin/llvm-objdump"
           "$NM" out/android12-5.10/common/vmlinux | grep -Eq ' [A-Za-z] __stack_chk_guard$'
-          "$OD" -h out/android12-5.10/common/vmlinux | grep -q '\.BTF '
+          "$OD" -h out/android12-5.10/common/vmlinux | grep -qF '.BTF '
 
       - name: ccache statistics
         if: always()
