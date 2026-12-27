@@ -16,3 +16,10 @@ Run before shipping a kernel build.
 - `adb shell cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`
   and `/proc/sys/net/ipv4/tcp_plb_enabled` exists; TCP traffic works with
   no tcp warnings in dmesg.
+
+- BBRv3 runtime: run a bulk transfer over Wi-Fi/cellular (and if root has
+  `tc`, use `tc qdisc add dev <iface> root netem loss 2%` on a test link)
+  with `bbr3` and with `cubic` (`sysctl -w net.ipv4.tcp_congestion_control=...`);
+  check `dmesg | grep -iE 'WARNING|BUG|tcp'` stays clean.
+- Network namespaces: `unshare -n true` works and a new netns inherits
+  `/proc/sys/net/ipv4/tcp_plb_*` from init_net.
