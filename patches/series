@@ -1,0 +1,5 @@
+0001-arm64-process-export-stack_chk_guard-with-clang24.patch arm64: process: keep __stack_chk_guard exported with Clang 24
+0010-tools-libbpf-remove-feature-detection-BTF.patch tools: libbpf: drop build-time feature detection probes
+0011-tools-resolve_btfids-inherit-host-linker-flags.patch tools: bpf: resolve_btfids: inherit host cflags and ldflags
+0020-fuse-bpf-backport-5.10.276.patch fs: fuse: backport FUSE-BPF support to Linux 5.10
+0030-vela-brand-uname.patch scripts: setlocalversion: append Vela-GKI to kernel release

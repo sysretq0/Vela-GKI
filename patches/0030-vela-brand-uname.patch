@@ -1,0 +1,8 @@
+--- a/scripts/setlocalversion
++++ b/scripts/setlocalversion
+@@ -214,4 +214,4 @@
+ 	fi
+ fi
+ 
+-echo "$res"
++echo "${res}-Vela-GKI"
