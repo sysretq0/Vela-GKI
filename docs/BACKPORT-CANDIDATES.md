@@ -42,6 +42,7 @@ Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
 | 0075 | `4b62813f5e7d` xz: Add ARM64 BCJ filter (v6.2) | Adds `XZ_DEC_ARM64` (default y). Low practical impact on Android boot (boot image is not xz), but small and KMI-safe. |
 | 0080 | `6496bcf69297` arm64: mm: Don't remap pgtables per-cont(pte\|pmd) block | Fixmap each pte/pmd table once instead of once per 16-entry cont block; removes 31 TLBIs/table during linear map creation. |
 | 0085 | `8199762f2ab1` arm64: mm: Batch dsb and isb when populating pgtables | Defers DSB/ISB until after the whole pte table is written (uses `set_pte_nosync()` + existing `pte_clear_fixmap()` barrier). |
+| 0090 | `5da226dbfce3` mm: skip CMA pages when they are not available | Adds the classic-LRU `isolate_lru_pages()` call site; `skip_cma()` already exists in Vela's MGLRU backport (patch 0028), which uses it in `page_inc_gen()`. Avoids unproductive CMA reclaim and premature OOM on CMA-heavy SoCs. No duplicate helper. |
 
 All patches apply cleanly to 5.10.276 with
 `git apply --check --whitespace=error-all` in series order. No existing
@@ -73,10 +74,6 @@ KMI-listed symbol or CRC changes. KMI build check still needs the CI run.
 
 ## KMI-safe candidates worth considering next (not in this round)
 
-- `7c9b3477f1` mm: skip CMA pages when they are not available (upstream
-  `5da226dbfce3`): small, helps OOM on CMA-heavy (MTK) devices, but
-  `mm/vmscan.c` is already modified by the MGLRU backport (patch 0028);
-  needs rebase + testing with MGLRU.
 - `4bfe456daf` ANDROID: mm: do not allow file-backed pages from CMA: touches
   `mm/compaction.c` + `mm/internal.h`; needs review against 5.10 MGLRU.
 - `cecd9cf6b2` clk: Use hashtable for global clk lookups (upstream
