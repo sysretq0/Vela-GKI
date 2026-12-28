@@ -337,6 +337,20 @@ jobs:
 
           ## Highlights
 
+          - **Android 17 QPR2 BPF compatibility** - backported 5.15 BPF helper
+            support (`bpf_get_netns_cookie` for CGROUP_SOCKOPT/SOCK_OPS and
+            `BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE`) plus a loader-only 5.15
+            `uname` override, so stock Android 17 QPR2 ROMs boot on 5.10. The
+            real kernel version stays 5.10 for vendor modules and userspace.
+          - **Zstd 1.5.7** - upstream split-layout import with the kernel
+            `zstd_*` API (f2fs, squashfs, incfs, pstore, btrfs, crypto/zstd).
+          - **LZO safe compressor** - CVE-2025-38068 bounded compressor for
+            crypto lzo/lzo-rle (including the RLE header bounds follow-up).
+          - **Faster boot** - arm64 page-table population batching (single
+            fixmap per table, deferred DSB/ISB), clk global lookup hashtable,
+            and XZ ARM64 BCJ filter support.
+          - **Memory reclaim** - MGLRU (on by default); classic reclaim also
+            skips MIGRATE_CMA pages when the allocation context cannot use them.
           - **BBRv3 by default** - improved TCP throughput and lower latency on
             Wi-Fi/cellular links, with PLB (pacing/rate sampling). Switch back with
             `sysctl -w net.ipv4.tcp_congestion_control=cubic`.
@@ -348,9 +362,10 @@ jobs:
           - **eBPF/BTF stack** - BTF and tracing support enabled; unprivileged BPF
             stays disabled by default. The FUSE-BPF backport is compiled out for
             stock Android behavior.
-          - **Stock KMI and vendor-module compatibility** - no new exported
-            symbols and no ABI layout changes; stock GKI module loading and
-            AVB/dm-verity remain unchanged.
+          - **Stock KMI and vendor-module compatibility** - no KMI-listed symbol
+            or ABI layout changes; stock GKI module loading and AVB/dm-verity
+            remain unchanged. Non-listed new exports (zstd/LZO) are trimmed by
+            the strict KMI build.
 
           ## Install
 
@@ -385,10 +400,14 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           NOTES="${RUNNER_TEMP}/NOTES.md"
+          case "${TAG}" in
+            *-rc*|*-beta*|*-alpha*|*-pre*) PRERELEASE="--prerelease" ;;
+            *) PRERELEASE="" ;;
+          esac
           if gh release view "${TAG}" >/dev/null 2>&1; then
             gh release upload "${TAG}" release/* --clobber
-            gh release edit "${TAG}" --title "Vela-GKI ${TAG}" --notes-file "${NOTES}"
+            gh release edit "${TAG}" --title "Vela-GKI ${TAG}" --notes-file "${NOTES}" ${PRERELEASE}
           else
             gh release create "${TAG}" release/* --verify-tag \
-              --title "Vela-GKI ${TAG}" --notes-file "${NOTES}"
+              --title "Vela-GKI ${TAG}" --notes-file "${NOTES}" ${PRERELEASE}
           fi
