@@ -27,6 +27,8 @@ touching vendor modules or the vendor_boot image.
 - XZ ARM64 BCJ filter decoder (`CONFIG_XZ_DEC_ARM64`)
 - arm64 page-table population batching (single fixmap per table, deferred
   DSB/ISB) for faster early boot
+- clk global lookup hashtable (replaces tree walk in `clk_core_lookup()`;
+  faster clk registration/boot on clock-heavy SoCs; internal to `clk.c`)
 - Android 17 QPR2 (and 16 QPR2) BPF compatibility: 5.15 netns-cookie and
   bind-flag helper backports plus a loader-only 5.15 `uname` override, so
   a stock QPR2 ROM boots on 5.10 (see `docs/ANDROID17-QPR2-BPF.md`)
