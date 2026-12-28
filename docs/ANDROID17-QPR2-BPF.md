@@ -4,6 +4,14 @@ How Vela-GKI boots Android 17 QPR2 (`android17-qpr2-release`, 26Q4,
 SDK 37.2) on a 5.10 kernel with the stock GKI KMI, and what the ROM
 building community does for the same problem.
 
+Status: patches `0040`–`0055` are in `patches/` and statically verified
+to apply to 5.10.276 in series order; the CI build and on-device checks
+below are still required. Verified KMI facts: no exported symbol is
+added, removed or modified (the exported
+`__cgroup_bpf_run_filter_sock_addr()` prototype is unchanged; a new
+non-exported `..._flags()` helper carries the bind flag), and only the
+root loader processes see the 5.15 release string.
+
 ## What blocks a 5.10 kernel
 
 - **Minimum kernel version gate.** `NetBpfLoad` in

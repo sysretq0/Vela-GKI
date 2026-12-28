@@ -10,16 +10,17 @@ touching vendor modules or the vendor_boot image.
 
 ## Features
 
-- Linux 5.10.x Android Common Kernel (`android12-5.10-lts`, KMI generation 9)
+- Linux 5.10.276 Android Common Kernel (`android12-5.10-lts`, KMI generation 9)
 - Built with AOSP Clang 24.0.1 (`r639965`); ThinLTO for manual builds, full LTO for tagged releases
 - BPF/BTF stack: `CONFIG_DEBUG_INFO_BTF`, BPF events, kprobe/uprobe events
+- Android 17 QPR2 (and 16 QPR2) BPF compatibility: 5.15 netns-cookie and
+  bind-flag helper backports plus a loader-only 5.15 `uname` override, so
+  a stock QPR2 ROM boots on 5.10 (see `docs/ANDROID17-QPR2-BPF.md`)
 - BBRv3 + PLB congestion control by default; CAKE, ipset and netfilter helpers
 - NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
-  cannot use them (MGLRU path already covered by the MGLRU backport)
-- FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
-- Strict GKI KMI symbol check passing on every build
+  cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
   f2fs/squashfs/incfs/pstore/btrfs/crypto consumers updated (no KMI symbol
   touched; see `docs/BACKPORT-CANDIDATES.md`)
@@ -29,9 +30,8 @@ touching vendor modules or the vendor_boot image.
   DSB/ISB) for faster early boot
 - clk global lookup hashtable (replaces tree walk in `clk_core_lookup()`;
   faster clk registration/boot on clock-heavy SoCs; internal to `clk.c`)
-- Android 17 QPR2 (and 16 QPR2) BPF compatibility: 5.15 netns-cookie and
-  bind-flag helper backports plus a loader-only 5.15 `uname` override, so
-  a stock QPR2 ROM boots on 5.10 (see `docs/ANDROID17-QPR2-BPF.md`)
+- FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
+- Strict GKI KMI symbol check passing on every build
 - Flashable AnyKernel3 zip (slot-aware, keeps boot ramdisk)
 
 ## Requirements
@@ -74,16 +74,31 @@ local build needs a newer pahole on `PATH` and skipped BTF kinds for 5.10
 ```
 bootstrap-gki.sh     source + toolchain bootstrap
 btf.fragment         BPF/BTF kernel config fragment
+features.fragment    NTSync / MGLRU kernel config fragment
+net.fragment         BBRv3 / CAKE / netfilter config fragment
 gki-local.config     build.sh overrides (clang pin, config merge)
-patches/             kernel patches applied by bootstrap
+patches/             kernel patches applied by bootstrap (+ .msg per patch, series)
+docs/                feature/testing/KMI notes (see below)
 anykernel.sh         AnyKernel3 install script
 .github/workflows/   CI build + AnyKernel3 packaging
 ```
 
+Docs: `docs/ANDROID17-QPR2-BPF.md` (QPR2 BPF gate/backports),
+`docs/BACKPORT-CANDIDATES.md` (CloudFox-Kernel survey, compression/mm/clk
+patches, KMI analysis), `docs/MGLRU.md`, `docs/TESTING.md`.
+
 ## Credits
 
 - [Android Common Kernel](https://android.googlesource.com/kernel/common/) and
-  its `android13-5.10` Multi-Gen LRU backport (Yu Zhao's MGLRU)
+  the upstream Linux authors/commits cited in `patches/*.msg` (zstd: Nick
+  Terrell et al.; LZO: Herbert Xu, Sean Snider; XZ: Lasse Collin; arm64 mm:
+  Ryan Roberts; CMA: Zhaoyang Huang; clk: Chen-Yu Tsai; BPF: Stanislav
+  Fomichev, Xu Liu, etc.)
+- [CloudFox-Kernel](https://github.com/CloudFox-INC/CloudFox-Kernel)
+  (`android12-5.10-cloudfox`) — our own staging tree for the zstd/LZO/XZ/
+  arm64-pgtables/CMA/clk backports; same maintainer (CoreShift), kept here as
+  provenance rather than third-party credit
+- `android13-5.10` Multi-Gen LRU backport (Yu Zhao's MGLRU)
 - [lifeats666ln/kernel_common-5.10](https://github.com/lifeats666ln/kernel_common-5.10)
   for the MGLRU ABI-restoration commits for `android12-5.10`
 - [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)

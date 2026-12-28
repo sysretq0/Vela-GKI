@@ -22,6 +22,11 @@ implementation for Android 12 / Linux 5.10.
   - mainline: no stack pointers for PUD/PMD page-table walks
     (`65a9bf08a3e`), avoid `nr_scanned` underflow/div-by-zero in
     `evict_pages()` (`8b671fe1a87`).
+  - mainline `5da226dbfce3` (patch 0090): classic-LRU `isolate_lru_pages()`
+    also skips MIGRATE_CMA pages when the allocation context cannot use them;
+    the helper already existed in the MGLRU backport for `page_inc_gen()`.
+    Runtime fallback: `echo 0 > /sys/kernel/mm/lru_gen/enabled` exercises the
+    classic path covered by patch 0090.
 
 ## Configuration and runtime
 

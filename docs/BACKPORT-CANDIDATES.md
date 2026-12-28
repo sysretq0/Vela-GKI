@@ -1,9 +1,16 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-Survey of https://github.com/CloudFox-INC/CloudFox-Kernel branch
-`android12-5.10-cloudfox` (73 commits ahead of its `android12-5.10-stable`
-base) for KMI-safe, high-quality backports for Vela-GKI 5.10. What was
-picked, what was rejected, and why.
+> Status: as of patch series through 0100 (clk hashtable). Backport sources
+> are our own CloudFox-Kernel
+> (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
+> `android12-5.10-cloudfox` (73 commits ahead of its
+> `android12-5.10-stable` base) plus the upstream mainline commits cited
+> below. CloudFox-Kernel is maintained by the same author as Vela-GKI
+> (CoreShift), so it is documented as provenance, not third-party credit.
+> BPF backports (0040-0055) are covered in `docs/ANDROID17-QPR2-BPF.md`.
+
+KMI-safe, high-quality backports for Vela-GKI 5.10. What was picked, what
+was rejected, and why.
 
 ## KMI rules for android12-5.10 GKI
 
@@ -73,18 +80,27 @@ KMI-listed symbol or CRC changes. KMI build check still needs the CI run.
 - **sign-file/extract-cert PKCS#11** (`d397d155ce`): host build tooling, not
   kernel runtime; not needed for Vela's CI.
 
-## KMI-safe candidates worth considering next (not in this round)
+## Remaining candidates (evaluated, not enabled)
 
 - `4bfe456daf` ANDROID: mm: do not allow file-backed pages from CMA: touches
   `mm/compaction.c` + `mm/internal.h`; needs review against 5.10 MGLRU and
   overlaps the CMA-skip benefit already shipped. Skip.
 - `aef3a5543b` rcu: Reduce synchronize_rcu() latency (report GP kthread CPU QS
   early): core RCU change, higher regression risk than value for a generic
-  phone kernel.
+  phone kernel. Skip.
 - `2db60e6779` kallsyms: Improve kallsyms_lookup_name() performance: touches
   `scripts/kallsyms.c` + `kernel/kallsyms.c`; low risk but low payoff once
-  boot is over.
+  boot is over. Skip.
 - `7833488d12` / `95e2b8f04b` ANDROID: GKI ABI padding for SYSVIPC /
   POSIX_MQUEUE: KABI overlays that keep frozen offsets using task_struct /
-  user_struct reserve slots. Worth adding only if enabling CONFIG_SYSVIPC and
-  CONFIG_POSIX_MQUEUE for containers (Droidspaces); otherwise no-op.
+  user_struct reserve slots. Conditional: worth adding only if enabling
+  CONFIG_SYSVIPC and CONFIG_POSIX_MQUEUE for containers (Droidspaces);
+  otherwise no-op.
+
+## Provenance and credits
+
+All patches retain the original upstream author/commit attribution in the
+`patches/*.msg` files. CloudFox-Kernel (`android12-5.10-cloudfox`) is the
+maintainer's own staging tree and is referenced only as the branch the
+backports were prepared/audited on. Self-credit is optional; the upstream
+authors listed above are the ones to credit.
