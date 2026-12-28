@@ -18,6 +18,13 @@ touching vendor modules or the vendor_boot image.
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
 - FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
 - Strict GKI KMI symbol check passing on every build
+- Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
+  f2fs/squashfs/incfs/pstore/btrfs/crypto consumers updated (no KMI symbol
+  touched; see `docs/BACKPORT-CANDIDATES.md`)
+- LZO safe compressor (CVE-2025-38068) for crypto lzo/lzo-rle
+- XZ ARM64 BCJ filter decoder (`CONFIG_XZ_DEC_ARM64`)
+- arm64 page-table population batching (single fixmap per table, deferred
+  DSB/ISB) for faster early boot
 - Android 17 QPR2 (and 16 QPR2) BPF compatibility: 5.15 netns-cookie and
   bind-flag helper backports plus a loader-only 5.15 `uname` override, so
   a stock QPR2 ROM boots on 5.10 (see `docs/ANDROID17-QPR2-BPF.md`)

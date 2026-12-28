@@ -10,3 +10,10 @@
 0045-bpf-netns-cookie-sock-ops.patch bpf: allow bpf_get_netns_cookie in SOCK_OPS
 0050-bpf-bind-no-cap-net-bind-service.patch bpf: allow bind hooks to bypass CAP_NET_BIND_SERVICE
 0055-vela-bpf-loader-uname.patch kernel: report 5.15 to Android 17 BPF loaders
+0060-lib-zstd-add-kernel-specific-api.patch lib: zstd: add kernel-specific API
+0062-f2fs-set-zstd-compress-level.patch f2fs: set zstd compress level correctly
+0064-lib-zstd-upgrade-v1.5.7-split-layout.patch lib: zstd: upgrade to upstream v1.5.7 (split layout)
+0070-lib-lzo-safe-compressor.patch lib: lzo: safe compressor (CVE-2025-38068)
+0075-lib-xz-bcj-arm64.patch lib: xz: add ARM64 branch-call filter (BCJ_ARM64)
+0080-arm64-mm-dont-remap-pgtables-per-cont-block.patch arm64: mm: don't remap pgtables per-cont(pte|pmd) block
+0085-arm64-mm-batch-dsb-isb-populating-pgtables.patch arm64: mm: batch dsb and isb when populating pgtables

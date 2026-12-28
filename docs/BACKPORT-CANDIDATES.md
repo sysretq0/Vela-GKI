@@ -1,0 +1,93 @@
+# Compression and mm backport candidates (CloudFox-Kernel survey)
+
+Survey of https://github.com/CloudFox-INC/CloudFox-Kernel branch
+`android12-5.10-cloudfox` (73 commits ahead of its `android12-5.10-stable`
+base) for KMI-safe, high-quality backports for Vela-GKI 5.10. What was
+picked, what was rejected, and why.
+
+## KMI rules for android12-5.10 GKI
+
+`build.config.gki.aarch64` in the 5.10 tree sets:
+
+- `KMI_SYMBOL_LIST=android/abi_gki_aarch64` plus `ADDITIONAL_KMI_SYMBOL_LISTS`
+  (`android/abi_gki_aarch64_*`), `ABI_DEFINITION=android/abi_gki_aarch64.xml`
+- `TRIM_NONLISTED_KMI=1`, `KMI_SYMBOL_LIST_STRICT_MODE=1`, `KMI_ENFORCED=1`
+
+Only exported symbols in those symbol lists stay in vmlinux's ksymtab, and
+their CRCs must not change. Everything else that is `EXPORT_SYMBOL`ed is
+trimmed, and all type/layout ABI checked against the XML must match.
+
+Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
+
+- No `ZSTD_*`, `zstd_*`, `lz4_*`, or `xz_dec*` symbols are in
+  any list. The old `ZSTD_*` exports can be replaced and the new `zstd_*`
+  exports trimmed; in-tree zstd users in gki_defconfig (crypto/zstd=y,
+  f2fs=y + compression, pstore=y) are built-in and link regardless.
+- `lzo1x_1_compress`, `lzo1x_decompress_safe`, `lzorle1x_1_compress` ARE in
+  the lists (used by vendor zram). The LZO patch keeps their prototypes and
+  behaviour untouched, so their CRCs are unchanged; the new `*_safe` exports
+  are not in the lists and are trimmed.
+- zram/zsmalloc are not enabled in gki_defconfig. A generic GKI `Image` does
+  not ship zram; devices use the stock vendor `zram.ko` from vendor_dlkm, so
+  zram driver changes in the kernel tree would not ship via Vela-GKI.
+
+## Shipped in this series
+
+| Patch | Upstream | Notes |
+|---|---|---|
+| 0060 | `cf30f6a5f0c6` lib: zstd: Add kernel-specific API (v6.11) | Ports crypto/zstd, btrfs, f2fs, incfs, pstore, squashfs, decompress_unzstd to the `zstd_*` kernel API. Rebased to 5.10.276 f2fs (`dic->sbi`) context. |
+| 0062 | `4ff23a6547b8` f2fs: set zstd compress level correctly | The API conversion passed `F2FS_ZSTD_DEFAULT_CLEVEL` instead of the configured level; this fixes it. |
+| 0064 | `65d1f5507ed2` zstd: Import upstream v1.5.7 (v6.15) + fixes | Full split-layout v1.5.7 import (`common/`, `compress/`, `decompress/`, `*_module.c`) plus `decompress_sources.h`, `ZSTD_COMMON` split and follow-up fixes (`0a8ea235837c`, `ae8d67b2117f`, `1974990cca43`, `7416cdc9b9c1`, `637a642f5ca5`, `780f6a9afe8b`, `038505c41f0a`, `77618db34645`). Final files match mainline `linux/master` except `asm/unaligned.h` for 5.10 and three whitespace cleanups. Frame format/xxh64 unchanged. |
+| 0070 | `cc47f07234f7` crypto: lzo: Fix compression buffer overrun (CVE-2025-38068) + `15ee9666c195` lib/lzo: check output space before writing the RLE header | Bounded `*_safe` compressors used by crypto lzo/lzo-rle; fs callers keep fast path. CloudFox's `bff722049a` misses the Oct 2026 follow-up fix (RLE 2-byte header written before bounds check); this series includes it. |
+| 0075 | `4b62813f5e7d` xz: Add ARM64 BCJ filter (v6.2) | Adds `XZ_DEC_ARM64` (default y). Low practical impact on Android boot (boot image is not xz), but small and KMI-safe. |
+| 0080 | `6496bcf69297` arm64: mm: Don't remap pgtables per-cont(pte\|pmd) block | Fixmap each pte/pmd table once instead of once per 16-entry cont block; removes 31 TLBIs/table during linear map creation. |
+| 0085 | `8199762f2ab1` arm64: mm: Batch dsb and isb when populating pgtables | Defers DSB/ISB until after the whole pte table is written (uses `set_pte_nosync()` + existing `pte_clear_fixmap()` barrier). |
+
+All patches apply cleanly to 5.10.276 with
+`git apply --check --whitespace=error-all` in series order. No existing
+KMI-listed symbol or CRC changes. KMI build check still needs the CI run.
+
+## Rejected / not applicable
+
+- **LZ4KD / LZ4KDR codecs** (`21154b1f02`, `f4fceeb79a`, `e904ad926a`):
+  Huawei-derived out-of-tree LZ4 variants with no upstream review, unclear
+  provenance, and they only plug into zram's comp backend (not built in GKI).
+  Reject.
+- **zram recompression / multi-zcomp / ZRAM-IR 1.2** (`eae7ca1270` ..
+  `7839625b0c`, ~725 lines of zram_drv.c): mixes upstream 6.11 zram
+  recompression backports with FROMLIST and an out-of-tree "immediate
+  recompression" patch. Large, touches zram only, and zram is not built into
+  GKI (vendor module owns it). Not useful for the generic zip.
+- **zram/zsmalloc fixes** (`346a56af2d`, `9c92391611`, `f9f7acaec8`,
+  `11feacb870`): same reason - zram/zsmalloc are not in gki_defconfig.
+- **sched/cass** (10 commits), **le9uo** (3 commits), **cpufreq reflex
+  governor** (3 commits), **KernelSU** (2 commits): out-of-tree projects,
+  not upstream-reviewed backports; the user-visible policy/behaviour changes
+  do not belong in a generic GKI kernel.
+- **LZ4 core update**: CloudFox's branch has no LZ4 core update; 5.10.276
+  already has the upstream LZ4 fixes through 2022 (including
+  `LZ4_decompress_safe_partial` OOB fix). Mainline `lib/lz4` has only header
+  moves/export additions since. Nothing worth taking here.
+- **sign-file/extract-cert PKCS#11** (`d397d155ce`): host build tooling, not
+  kernel runtime; not needed for Vela's CI.
+
+## KMI-safe candidates worth considering next (not in this round)
+
+- `7c9b3477f1` mm: skip CMA pages when they are not available (upstream
+  `5da226dbfce3`): small, helps OOM on CMA-heavy (MTK) devices, but
+  `mm/vmscan.c` is already modified by the MGLRU backport (patch 0028);
+  needs rebase + testing with MGLRU.
+- `4bfe456daf` ANDROID: mm: do not allow file-backed pages from CMA: touches
+  `mm/compaction.c` + `mm/internal.h`; needs review against 5.10 MGLRU.
+- `cecd9cf6b2` clk: Use hashtable for global clk lookups (upstream
+  `4bf2d2744e64`): internal `clk_core` change, measurable boot saving on
+  ~700-clock SoCs; KMI-safe (no exported struct), but not runtime-critical.
+- `aef3a5543b` rcu: Reduce synchronize_rcu() latency (report GP kthread CPU QS
+  early): core RCU change, higher regression risk than value for a generic
+  phone kernel.
+- `2db60e6779` kallsyms: Improve kallsyms_lookup_name() performance: touches
+  `scripts/kallsyms.c` + `kernel/kallsyms.c`; low risk but low payoff once
+  boot is over.
+- `7833488d12` / `95e2b8f04b` ANDROID: GKI ABI padding for SYSVIPC /
+  POSIX_MQUEUE: check whether already covered by 5.10 KABI reserves before
+  carrying.
