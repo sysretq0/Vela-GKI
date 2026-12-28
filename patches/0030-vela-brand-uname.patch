@@ -1,8 +1,12 @@
 --- a/scripts/setlocalversion
 +++ b/scripts/setlocalversion
-@@ -214,4 +214,4 @@
+@@ -214,4 +214,8 @@
  	fi
  fi
  
 -echo "$res"
-+echo "${res}-Vela-GKI"
++if [ "${VELA_GKI_RELEASE:-}" = "1" ]; then
++	res="${res}-Vela-GKI"
++fi
++
++echo "$res"
