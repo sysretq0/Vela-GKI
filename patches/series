@@ -18,3 +18,4 @@
 0080-arm64-mm-dont-remap-pgtables-per-cont-block.patch arm64: mm: don't remap pgtables per-cont(pte|pmd) block
 0085-arm64-mm-batch-dsb-isb-populating-pgtables.patch arm64: mm: batch dsb and isb when populating pgtables
 0090-mm-skip-cma-pages-when-not-available.patch mm: skip CMA pages when they are not available
+0100-clk-hashtable-global-lookups.patch clk: use hashtable for global clk lookups
