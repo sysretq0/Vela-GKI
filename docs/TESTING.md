@@ -39,3 +39,15 @@ Run before shipping a kernel build.
   `/sys/fs/bpf/netd_shared/prog_netd_sockops_prog` and `prog_netd_bind4_inet4_bind`
   exist, netd does not abort, and DNS/network work. `adb shell uname -r` still
   reports `5.10.276-android12-9-...-Vela-GKI`; only the BPF loader processes see 5.15.
+
+- Zstd 1.5.7 / LZO / XZ (see `docs/BACKPORT-CANDIDATES.md`):
+  `adb shell cat /proc/crypto | grep -A6 -E "name +: (zstd|lzo|lzo-rle)"` lists
+  the algorithms with `driver : zstd-generic` / `lzo-generic`; boot log has no
+  zstd/lzo/f2fs errors. Exercise f2fs compression if /data is mounted with
+  `compress_algorithm=zstd` (or compress a file via `f2fs_io setflags compression`
+  if available) and verify reads/writes succeed. `CONFIG_XZ_DEC_ARM64=y` is a
+  decompressor-only path (xz streams with the ARM64 BCJ filter); no runtime knob.
+- arm64 pgtables batching: boot to home with no `WARNING`/`BUG` in dmesg; page
+  table dumps (`/sys/kernel/debug/kernel_page_tables`, if debugfs mounted) match
+  before/after; optional: compare `dmesg` timestamps around `Booting Linux` and
+  `Freeing unused kernel memory`.
