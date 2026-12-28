@@ -17,3 +17,4 @@
 0075-lib-xz-bcj-arm64.patch lib: xz: add ARM64 branch-call filter (BCJ_ARM64)
 0080-arm64-mm-dont-remap-pgtables-per-cont-block.patch arm64: mm: don't remap pgtables per-cont(pte|pmd) block
 0085-arm64-mm-batch-dsb-isb-populating-pgtables.patch arm64: mm: batch dsb and isb when populating pgtables
+0090-mm-skip-cma-pages-when-not-available.patch mm: skip CMA pages when they are not available

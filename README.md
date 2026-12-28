@@ -16,6 +16,8 @@ touching vendor modules or the vendor_boot image.
 - BBRv3 + PLB congestion control by default; CAKE, ipset and netfilter helpers
 - NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
+- CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
+  cannot use them (MGLRU path already covered by the MGLRU backport)
 - FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
 - Strict GKI KMI symbol check passing on every build
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
