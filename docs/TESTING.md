@@ -33,6 +33,11 @@ Run before shipping a kernel build.
   `dmesg` for mm/vmscan warnings. Test fallback with `echo 0 > /sys/kernel/mm/lru_gen/enabled`.
   See `docs/MGLRU.md` for the known limitations of this backport.
 
+- CMA skip (patch 0090): run memory pressure with a CMA-heavy workload (camera /
+  GPU / media allocate) plus zram/swap; check dmesg has no OOM/kswapd stalls and
+  `cat /proc/pagetypeinfo` still shows CMA blocks; classic LRU fallback
+  (`echo 0 > /sys/kernel/mm/lru_gen/enabled`) also boots and reclaims cleanly.
+
 - Android 17 QPR2 BPF compatibility (see `docs/ANDROID17-QPR2-BPF.md`):
   `dmesg | grep -i bpfloader` has no failures, `logcat -d -s NetBpfLoad:* BpfLoader-rs:*`
   shows `kver:50f0094` and `Loaded total objects` with no verifier errors,
@@ -51,7 +56,11 @@ Run before shipping a kernel build.
   table dumps (`/sys/kernel/debug/kernel_page_tables`, if debugfs mounted) match
   before/after; optional: compare `dmesg` timestamps around `Booting Linux` and
   `Freeing unused kernel memory`.
-- CMA skip (patch 0090): run memory pressure with a CMA-heavy workload (camera /
-  GPU / media allocate) plus zram/swap; check dmesg has no OOM/kswapd stalls and
-  `cat /proc/pagetypeinfo` still shows CMA blocks; classic LRU fallback
-  (`echo 0 > /sys/kernel/mm/lru_gen/enabled`) also boots and reclaims cleanly.
+- clk hashtable (patch 0100): boot to home; `cat /sys/kernel/debug/clk/clk_summary`
+  lists all expected clocks with no duplicates/missing entries, `dmesg | grep -i clk`
+  has no errors, and modules that register clocks (display, camera, modem) load cleanly.
+
+Note: `patches/` are statically checked to apply to 5.10.276 in series order
+(`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
+(`workflow_dispatch` / `v*` tag) is the compile + strict KMI gate, and device
+testing is still required before calling a build good.
