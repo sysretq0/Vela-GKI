@@ -203,6 +203,7 @@ jobs:
         env:
           CCACHE_BASEDIR: ${{ github.workspace }}
           CCACHE_NOHASHDIR: "true"
+          VELA_GKI_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
         run: |
           BUILD_CONFIG_FRAGMENTS=gki-local.config \
           BUILD_CONFIG=common/build.config.gki.aarch64 \
