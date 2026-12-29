@@ -13,9 +13,9 @@ branch.
 
 The scheduler learns each device's completion latency, gives every
 request a predicted-cost deadline, bounds in-flight work by a latency
-window, and accounts reads/writes per flow and cgroup. It is built in
-(CONFIG_MQ_IOSCHED_ADIOS=y, default on in Kconfig like mq-deadline and
-kyber) but is NOT the default scheduler:
+window, and accounts reads/writes per flow and cgroup. The Kconfig symbol
+MQ_IOSCHED_ADIOS defaults to n; features.fragment sets it to y so it is
+built in, but it is NOT the default scheduler:
 CONFIG_MQ_IOSCHED_DEFAULT_ADIOS stays off, so devices keep the
 firmware/stock choice until root writes "adios" to
 /sys/block/<dev>/queue/scheduler; a reboot reverts.
