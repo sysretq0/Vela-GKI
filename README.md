@@ -36,6 +36,7 @@ in but disabled by default. See `docs/TESTING.md` for the remaining matrix.
 - Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)
 - Configurable default `vm.max_map_count` (1048576 in `features.fragment`) for Wine/Proton/Winlator
 - ADIOS 4.0.0-rc1 (Adaptive Deadline I/O Scheduler) built in, opt-in per device (`echo adios > /sys/block/<dev>/queue/scheduler`); default scheduler unchanged
+- Reflex CPUFreq governor 0.4.0 (5.10 backport) built in, selectable via `scaling_governor` (`reflex`); default governor remains schedutil (S666LN DT selects reflex)
 - Binder descriptor bitmap lookup (upstream `15d9da3f818c`), bitmap kept in `binder_proc_ext` so `binder_proc` KMI layout is unchanged
 - Container security backports: overlayfs cross-sb copy check (CVE-2026-68448), cpuset v2-mode race (CVE-2026-98972), nfnetlink_log/nf_log pre_exit teardown (CVE-2026-93288)
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context

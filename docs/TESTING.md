@@ -128,6 +128,12 @@ areas.
   layers still works, `unshare -n`/netns teardown with ULOG/NFLOG logging
   active produces no warnings or use-after-free splats, and cpuset v2
   containers behave as before.
+- Reflex CPUFreq governor (patch 0200, opt-in): `cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_governors`
+  includes `reflex`; `cat /sys/devices/system/cpu/cpufreq/reflex/version`
+  reports `0.4.0` and `latency_weight` is `1000`; on S666LN the DT selects
+  `reflex` for policy0/policy6. Toggle policies back to `schedutil` and
+  compare burst latency, heat and battery, then test suspend/resume cycles
+  and a reboot loop for SODs/regressions; `dmesg` must have no warnings/Oops.
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
