@@ -33,3 +33,44 @@ free reserves. Contexts are allocated in `dup_task_struct()`, reset in
 BORE is an out-of-tree scheduler policy and changes task weights; validate
 UI latency, CPU-bound throughput, battery, and scheduler warnings on device
 before treating it as stable.
+
+## Device status
+
+The latest build (2026-12-29) including BORE 7.0.0 boots successfully on
+device; behavior/performance A/B validation below remains to be completed.
+
+## How to test on device
+
+Use `adb` (commands writing sysctls need root):
+
+```sh
+adb shell 'dmesg | grep -i BORE'                  # BORE 7.0.0 banner
+adb shell 'cat /proc/sys/kernel/sched_bore'       # 1 = active
+adb shell 'ls /proc/sys/kernel/sched_burst_*'
+adb shell 'cat /proc/sched_debug | grep -m3 "se\.burst"'
+```
+
+Confirm the per-task burst fields appear (a debugfs/`sched_debug` build is
+needed for the last command). Then test runtime control and A/B behavior:
+
+```sh
+adb shell 'su -c "echo 0 > /proc/sys/kernel/sched_bore"'   # baseline CFS
+adb shell 'cat /proc/sys/kernel/sched_bore'                # 0
+adb shell 'su -c "echo 1 > /proc/sys/kernel/sched_bore"'   # BORE on
+```
+
+For the responsiveness comparison, keep the same device/thermal state and
+run a background CPU load (`yes > /dev/null` per CPU, or `stress-ng --cpu`),
+then launch an app (`am start -W`), scroll a long list and sample
+`dumpsys gfxinfo`/SurfaceFlinger --latency. Repeat with `sched_bore=0` and
+`1`, and also check CPU throughput and battery drain. After any run:
+
+```sh
+adb shell 'dmesg | grep -iE "warn|bug|soft lockup|hung task|sched"'
+```
+
+Optionally exercise the tunables `sched_burst_inherit_type` (0-2),
+`sched_burst_smoothness` (0-3), `sched_burst_penalty_offset` (0-63),
+`sched_burst_penalty_scale` (0-4095), and `sched_burst_cache_lifetime` (ns);
+keep notes so changes can be reverted with `echo 1 > .../sched_bore` or
+reboot (unless persisted).

@@ -2,6 +2,13 @@
 
 Run before shipping a kernel build.
 
+**Current device status (2026-12-29):** the latest build with the filesystem
+backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140),
+`POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150) and the Droidspaces config
+booted successfully on device. The checks below are the remaining
+feature-level validation matrix.
+
+
 - Boot to home screen; `dmesg | grep -iE 'fuse|bpf|stack'` has no new errors.
 - `/sdcard` read/write: create, read back, and delete a file; verify
   `mount | grep fuse` shows the FUSE mount and big files transfer cleanly.
@@ -67,10 +74,14 @@ Run before shipping a kernel build.
   (mount, xattr, unmount, fsck) and confirm stock vendor modules still load.
 
 - BORE (patch 0130): `dmesg | grep -i BORE` shows the BORE 7.0.0 banner,
-  `cat /proc/sys/kernel/sched_bore` is `1`, and `/proc/sched_debug` (for a
-  task) shows the burst fields. Toggle with
-  `echo 0 > /proc/sys/kernel/sched_bore` and verify UI/CPU-bound workloads
-  remain responsive with no sched warnings; re-enable with `echo 1`.
+  `cat /proc/sys/kernel/sched_bore` is `1`, and
+  `cat /proc/sched_debug | grep -m3 'se\.burst'` shows per-task burst fields.
+  Toggle `echo 0 > /proc/sys/kernel/sched_bore` and back to `1` as root,
+  confirm the sysctl changes and no scheduler WARN/BUG appears in `dmesg`.
+  Run an A/B responsiveness check (`sched_bore=0` vs `1`) with background CPU
+  load (`yes > /dev/null` on each CPU, killed after), measuring app launch
+  (`am start -W`), UI jank (`dumpsys gfxinfo`), and throughput/battery; check
+  `dmesg | grep -iE 'warn|bug|soft lockup|hung task'` stays clean.
 
 - futex_waitv (patch 0140): `syscall 449` returns a real futex index/error
   (not `-ENOSYS`); test a `FUTEX_WAITV` waiter with two words, timeout and
