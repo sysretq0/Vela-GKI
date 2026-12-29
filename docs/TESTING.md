@@ -5,7 +5,10 @@ Run before shipping a kernel build.
 **Current device status (2026-12-29):** the latest build with the filesystem
 backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140),
 `POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150) and the Droidspaces config
-booted successfully on device. The checks below are the remaining
+booted successfully on device. Device test results: BBRv3 worked great,
+Droidspaces worked, Android 17 QPR2 BPF compatibility worked on device, MGLRU
+worked well, clk global lookup made boot noticeably faster; BORE tested poorly
+(higher heat) and is now disabled by default. The checks below remain the
 feature-level validation matrix.
 
 
@@ -73,17 +76,12 @@ feature-level validation matrix.
   and confirm there are no WARN/BUG/error messages. Exercise an ext4 loop image
   (mount, xattr, unmount, fsck) and confirm stock vendor modules still load.
 
-- BORE (patch 0130): `cat /proc/sys/kernel/sched_bore` is `1`,
-  `ls /proc/sys/kernel/sched_burst_*` lists the tunables, and
-  `cat /proc/sched_debug | grep -m3 'se\.burst'` shows per-task burst fields
-  (the BORE init printk is not visible through Android `dmesg`).
-  Toggle `echo 0 > /proc/sys/kernel/sched_bore` and back to `1` as root
-  (directly in an on-device root shell, or via `adb shell su -c`), confirm the
-  sysctl changes and no scheduler WARN/BUG appears in `dmesg`.
-  Run an A/B responsiveness check (`sched_bore=0` vs `1`) with background CPU
-  load (`yes > /dev/null` on each CPU, killed after), measuring app launch
-  (`am start -W`), UI jank (`dumpsys gfxinfo`), and throughput/battery; check
-  `dmesg | grep -iE 'warn|bug|soft lockup|hung task'` stays clean.
+- BORE (patch 0130, default off): `cat /proc/sys/kernel/sched_bore` reports
+  `0` by default (on-device testing showed higher heat, so it is opt-in).
+  `ls /proc/sys/kernel/sched_burst_*` lists the tunables; with `echo 1 >
+  /proc/sys/kernel/sched_bore`, `/proc/sched_debug` shows `se.burst_time`
+  fields (the BORE init printk is not visible through Android `dmesg`).
+  Opt-in testing compares `sched_bore=0` vs `1`; revert with `echo 0`.
 
 - futex_waitv (patch 0140): `syscall 449` returns a real futex index/error
   (not `-ENOSYS`); test a `FUTEX_WAITV` waiter with two words, timeout and

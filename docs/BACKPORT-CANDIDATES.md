@@ -1,6 +1,6 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-> Status: as of patch series through 0150 (futex_waitv, POSIX MQ, single-slot SYSVIPC) plus the Droidspaces config set; latest build booted on device 2026-12-29. Backport sources
+> Status: as of patch series through 0150 (futex_waitv, POSIX MQ, single-slot SYSVIPC) plus the Droidspaces config set; latest build booted and device-tested 2026-12-29 (BORE default off after heat regression). Backport sources
 > are our own CloudFox-Kernel
 > (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
 > `android12-5.10-cloudfox` (73 commits ahead of its
@@ -55,7 +55,7 @@ Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
 | 0115 | post-5.10.276 f2fs fixes | 4 upstream fixes (page_mkwrite i_size race, compressed-block CP persistence, IPU submit accounting, readonly segment checks). |
 | 0120 | post-5.10.276 VFS/FUSE/overlay fixes | 22 upstream fixes across fuse, overlayfs, namei, proc, super/VFS, fscrypt, eventpoll and virtiofs (UAF, bounds, lookup/remount and readdiredge cases). |
 | 0125 | post-5.10.276 ext4 migration fixes | Follow-ups to `ad82c63eed77` in 0110 completing partial-migration / extent-tree ownership cleanup. |
-| 0130 | BORE 7.0.0 (`firelzrd/bore-scheduler`) | 5.10 CFS backport derived from the `android12-5.10` CFS port in `riza220201/itel-rs4-kernel`; EEVDF-only features are omitted. Per-task state is a kmalloc'd `struct bore_ctx` referenced by one `sched_entity` KABI reserve slot, leaving slots 2-4 free. Runtime toggle `kernel.sched_bore`; enabled via `features.fragment`. |
+| 0130 | BORE 7.0.0 (`firelzrd/bore-scheduler`) | 5.10 CFS backport derived from the `android12-5.10` CFS port in `riza220201/itel-rs4-kernel`; EEVDF-only features are omitted. Per-task state is a kmalloc'd `struct bore_ctx` referenced by one `sched_entity` KABI reserve slot, leaving slots 2-4 free. Compiled in via `features.fragment` but **runtime default off** (`kernel.sched_bore=0`) after device testing showed higher heat; opt in with `echo 1 > /proc/sys/kernel/sched_bore`. |
 | 0140 | `bf69bad38cf6` / `a0eb2da92b71` futex_waitv | Backports syscall 449 (`futex_waitv`) and futex_wait_multiple helpers to the 5.10 futex core; no KABI slot. |
 | 0145 | POSIX_MQUEUE KABI adaptation | Moves `user_struct.mq_bytes` into `ANDROID_KABI_RESERVE(1)` via `ANDROID_KABI_USE`; enables `CONFIG_POSIX_MQUEUE=y`, `CONFIG_POSIX_MQUEUE_SYSCTL=y`, `CONFIG_IPC_NS=y`. Slot 2 stays free. |
 | 0150 | single-slot SYSVIPC KABI adaptation | Replaces inline `sysvsem`/`sysvshm` with one `task_struct` slot (`ANDROID_KABI_USE(6, struct sysvipc_state *sysvipc)`), allocated per task; enables `CONFIG_SYSVIPC=y`, `CONFIG_SYSVIPC_SYSCTL=y`, `CONFIG_IPC_NS=y`. Slots 3-5, 7-8 stay reserves. |
@@ -79,7 +79,18 @@ EEVDF-only pieces (slice protection, deadline rescaling, sleep credit, futex
 placement, base-slice tuning) have no CFS counterpart and are not carried.
 The per-task BORE state is a separately allocated `struct bore_ctx` referenced
 by a single pointer in `sched_entity`'s KABI reserve slot 1; slots 2-4 remain
-reserved. See `docs/BORE.md` for scope and the runtime toggle.
+reserved. On-device testing (2026-12-29) showed higher heat with BORE, so it
+is compiled in but **disabled by default** (`kernel.sched_bore=0`); opt in
+with `echo 1`. See `docs/BORE.md`.
+
+### Other device validation results (2026-12-29)
+
+- BBRv3: worked great.
+- Droidspaces: worked.
+- Android 17 QPR2 BPF compatibility: worked on device.
+- MGLRU (older v14 backport): worked well; known limitations remain in
+  `docs/MGLRU.md`.
+- clk global lookup: boot is noticeably faster.
 
 ## Droidspaces compatibility
 

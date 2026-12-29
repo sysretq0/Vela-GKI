@@ -23,7 +23,7 @@ free reserves. Contexts are allocated in `dup_task_struct()`, reset in
 ## Runtime controls
 
 - `CONFIG_SCHED_BORE=y` (enabled via `features.fragment`)
-- `kernel.sched_bore` — 1 default, 0 disables at runtime
+- `kernel.sched_bore` — 0 default (off); write 1 to enable at runtime
 - `kernel.sched_burst_inherit_type` (0/1/2)
 - `kernel.sched_burst_smoothness` (0-3)
 - `kernel.sched_burst_penalty_offset` (0-63)
@@ -36,10 +36,13 @@ before treating it as stable.
 
 ## Device status
 
-The latest build (2026-12-29) including BORE 7.0.0 boots successfully on
-device; behavior/performance A/B validation below remains to be completed.
-Note: the BORE init printk is not available through `dmesg` on Android;
-check the live sysctl and `/proc/sched_debug` instead.
+BORE 7.0.0 was tested on device (2026-12-29): it caused higher heat and
+did not provide a good responsiveness/power tradeoff, so it is now **disabled
+by default** (`sched_bore=0`). The code remains compiled in for users who want
+to experiment; enable it explicitly with
+`echo 1 > /proc/sys/kernel/sched_bore`. Check the live sysctl and
+`/proc/sched_debug` rather than `dmesg` (the BORE init printk is not visible
+through Android `dmesg`).
 
 ## How to test on device
 
@@ -48,7 +51,7 @@ or any terminal app running as uid 0) — no `adb` needed:
 
 ```sh
 id                                                # uid=0(root)
-cat /proc/sys/kernel/sched_bore                   # 1 = active
+cat /proc/sys/kernel/sched_bore                   # 0 = default (off)
 ls /proc/sys/kernel/sched_burst_*
 cat /proc/sched_debug 2>/dev/null | grep -m3 'se\.burst'
 ```
@@ -60,9 +63,10 @@ Confirm the per-task burst fields appear (a debugfs/`sched_debug` build is
 needed for the last command). Then test runtime control and A/B behavior:
 
 ```sh
-echo 0 > /proc/sys/kernel/sched_bore   # baseline CFS
-cat /proc/sys/kernel/sched_bore        # 0
-echo 1 > /proc/sys/kernel/sched_bore   # BORE back on
+cat /proc/sys/kernel/sched_bore        # 0 (default baseline CFS)
+echo 1 > /proc/sys/kernel/sched_bore   # opt in to BORE
+cat /proc/sys/kernel/sched_bore        # 1
+echo 0 > /proc/sys/kernel/sched_bore   # opt back out
 ```
 
 If writable via sysctl: `sysctl kernel.sched_bore=0` / `sysctl kernel.sched_bore=1`.
@@ -96,5 +100,5 @@ dmesg | grep -iE "warn|bug|soft lockup|hung task|sched"
 Optionally exercise the tunables `sched_burst_inherit_type` (0-2),
 `sched_burst_smoothness` (0-3), `sched_burst_penalty_offset` (0-63),
 `sched_burst_penalty_scale` (0-4095), and `sched_burst_cache_lifetime` (ns);
-keep notes so changes can be reverted with `echo 1 > .../sched_bore` or
+keep notes so changes can be reverted with `echo 0 > .../sched_bore` or
 reboot (unless persisted).
