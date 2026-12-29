@@ -17,6 +17,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
+for f in btf.fragment net.fragment features.fragment patches/series \
+         scripts/setup-google-clang.sh; do
+  if [ ! -f "$f" ]; then
+    echo "FATAL: required file missing: $f" >&2
+    exit 1
+  fi
+done
+
 COMMON_BRANCH="${COMMON_BRANCH:-android12-5.10-lts}"
 # Pin the exact ACK commit this patch series was validated against. The branch
 # tip is moving; never silently build against a different base.
@@ -54,6 +62,10 @@ if [ -n "$COMMON_REV" ]; then
     echo "== pin common at $COMMON_REV"
     git -C common checkout -q --detach "$COMMON_REV"
   fi
+  if [ "$(git -C common rev-parse HEAD)" != "$COMMON_REV" ]; then
+    echo "FATAL: common HEAD is not pinned at $COMMON_REV" >&2
+    exit 1
+  fi
 fi
 
 # 2. Build scripts / configs / prebuilts build.sh needs.
@@ -83,6 +95,10 @@ if [ -d patches ] && [ -f patches/series ]; then
     [ -n "$pf" ] || continue
     case "$pf" in \#*) continue ;; esac
     if [ ! -e "patches/$pf" ]; then echo "missing patch $pf" >&2; exit 1; fi
+    if [ ! -f "patches/${pf%.patch}.msg" ]; then
+      echo "FATAL: missing patch notes for $pf (patches/${pf%.patch}.msg)" >&2
+      exit 1
+    fi
     if git -C common apply --check "$ROOT/patches/$pf" 2>/dev/null; then
       echo "== apply $pf"
       git -C common apply "$ROOT/patches/$pf"
@@ -94,6 +110,11 @@ if [ -d patches ] && [ -f patches/series ]; then
       exit 1
     fi
   done < patches/series
+fi
+if [ -n "$(git -C common status --porcelain)" ]; then
+  echo "FATAL: common working tree is dirty after applying patches" >&2
+  git -C common status --short >&2
+  exit 1
 fi
 
 # 3. Toolchain: AOSP Clang via scripts/setup-google-clang.sh (pruned), not the manifest prebuilt.

@@ -20,10 +20,15 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: read
+
 env:
   CLANG_VERSION: r639965
   TOOLS_REV: master-kernel-build-2021
   COMMON_BRANCH: ${{ inputs.common_branch || 'android12-5.10-lts' }}
+  AK3_SHA: e1e9dce98430c5c6f231f7094a8c7f4ecaf50948
+  DWARVES_SHA: 1f2805b6eef104df3125143c949b391f6122e5b9
 
 jobs:
   build:
@@ -31,6 +36,9 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v6
+
+      - name: Preflight checks
+        run: bash scripts/preflight.sh
 
       - name: Install host packages
         run: |
@@ -165,7 +173,10 @@ jobs:
       - name: Build pahole 1.31 (needed for BTF on 5.10)
         if: steps.pahole-cache.outputs.cache-hit != 'true'
         run: |
-          git clone --depth 1 --branch v1.31 https://github.com/acmel/dwarves.git "$HOME/dwarves"
+          set -euo pipefail
+          mkdir -p "$HOME/dwarves"
+          curl -fsSL "https://github.com/acmel/dwarves/archive/${DWARVES_SHA}.tar.gz" \
+            | tar -xz -C "$HOME/dwarves" --strip-components=1
           cmake -S "$HOME/dwarves" -B "$HOME/dwarves/build" -D__LIB=lib \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/pahole"
           cmake --build "$HOME/dwarves/build" -j"$(nproc)" --target pahole
@@ -216,11 +227,29 @@ jobs:
             "HOSTCC=ccache clang" \
             "HOSTCXX=ccache clang++"
 
-      - name: Verify config and artifacts
+      - name: Verify config, KMI and artifacts
         run: |
           set -euo pipefail
           bash scripts/check-config.sh \
             out/android12-5.10/common/.config "${{ inputs.fuse_bpf }}"
+          SYMVERS="$(find out -type f -name Module.symvers -print -quit)"
+          if [ -z "$SYMVERS" ]; then
+            SYMVERS="$(find out -type f -name vmlinux.symvers -print -quit)"
+          fi
+          [ -n "$SYMVERS" ] || { echo "ERROR: no Module.symvers/vmlinux.symvers found" >&2; exit 1; }
+          echo "KMI symbols: $SYMVERS"
+          python3 scripts/check-kmi.py common/android/abi_gki_aarch64.xml "$SYMVERS"
+          test -s out/android12-5.10/common/vmlinux
+          test -s out/android12-5.10/dist/Image
+          KREL="$(cat out/android12-5.10/common/include/config/kernel.release)"
+          echo "kernel.release: $KREL"
+          case "$KREL" in
+            5.10.*-android12-9*) ;;
+            *) echo "ERROR: unexpected kernel release: $KREL" >&2; exit 1 ;;
+          esac
+          case "$KREL" in
+            *-dirty*) echo "ERROR: dirty kernel release: $KREL" >&2; exit 1 ;;
+          esac
           NM="$PWD/toolchain/clang-r639965/bin/llvm-nm"
           OD="$PWD/toolchain/clang-r639965/bin/llvm-objdump"
           "$NM" out/android12-5.10/common/vmlinux | grep -E ' [A-Za-z] __stack_chk_guard$' >/dev/null
@@ -261,19 +290,33 @@ jobs:
       - name: Package AnyKernel3
         if: ${{ !inputs.fuse_bpf }}
         run: |
-          git clone --depth 1 -b gki-2.0 https://github.com/WildKernels/AnyKernel3.git "$RUNNER_TEMP/ak3"
-          rm -rf "$RUNNER_TEMP/ak3/.git" "$RUNNER_TEMP/ak3/banner"
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ak3"
+          curl -fsSL "https://github.com/WildKernels/AnyKernel3/archive/${AK3_SHA}.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP/ak3" --strip-components=1
+          rm -rf "$RUNNER_TEMP/ak3/banner"
+          test -f "$RUNNER_TEMP/ak3/tools/ak3-core.sh"
+          test -f "$RUNNER_TEMP/ak3/META-INF/com/google/android/update-binary"
           cp anykernel.sh "$RUNNER_TEMP/ak3/anykernel.sh"
           cp out/android12-5.10/dist/Image "$RUNNER_TEMP/ak3/Image"
           chmod +x "$RUNNER_TEMP/ak3/anykernel.sh" "$RUNNER_TEMP/ak3/META-INF/com/google/android/update-binary"
           (cd "$RUNNER_TEMP/ak3" && zip -qr9 "$GITHUB_WORKSPACE/Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip" .)
+          ZIP="Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip"
+          test -s "$ZIP"
+          unzip -l "$ZIP" | grep -q ' anykernel.sh$'
+          unzip -l "$ZIP" | grep -q ' Image$'
+          unzip -l "$ZIP" | grep -q 'update-binary$'
+          sha256sum "$ZIP" > "$ZIP.sha256"
+          cat "$ZIP.sha256"
 
       - name: Upload AnyKernel3
         if: ${{ !inputs.fuse_bpf }}
         uses: actions/upload-artifact@v6
         with:
           name: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
-          path: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
+          path: |
+            Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
+            Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip.sha256
           if-no-files-found: error
 
   release:
@@ -304,6 +347,7 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           KREL="$(cat dist/kernel.release)"
+          (cd ak3zip && sha256sum -c "Vela-GKI-${COMMON_BRANCH}-AnyKernel3.zip.sha256")
           mkdir -p release
           cp "ak3zip/Vela-GKI-${COMMON_BRANCH}-AnyKernel3.zip" "release/Vela-GKI-${TAG}-AnyKernel3.zip"
           NOTES="${RUNNER_TEMP}/NOTES.md"
