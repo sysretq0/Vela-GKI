@@ -33,3 +33,4 @@
 0170-adios-iosched.patch block: add ADIOS (Adaptive Deadline I/O Scheduler) 4.0.0-rc1
 0180-binder-dbitmap.patch binder: use bitmap for faster descriptor lookup
 0190-container-security-fixes.patch fs, net: backport container-relevant security fixes
+0200-cpufreq-reflex.patch cpufreq: add Reflex v0.4.0 governor (5.10 backport)

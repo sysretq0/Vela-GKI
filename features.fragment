@@ -34,3 +34,6 @@ CONFIG_MAX_MAP_COUNT_DEFAULT=1048576
 # ADIOS I/O scheduler (patch 0170); built in, opt-in per device at runtime
 CONFIG_MQ_IOSCHED_ADIOS=y
 # CONFIG_MQ_IOSCHED_DEFAULT_ADIOS is not set
+
+# Reflex CPUFreq governor (patch 0200): built in; DT selects "reflex" on S666LN
+CONFIG_CPU_FREQ_GOV_REFLEX=y

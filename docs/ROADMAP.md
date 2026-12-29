@@ -29,6 +29,12 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
    nf_log_* pre_exit teardown race (CVE-2026-93288). The dcache
    CVE-2026-98984 and rtmutex CVE-2026-43499 fixes are already in 5.10.276.
    No KABI impact.
+5. **Reflex CPUFreq governor 0.4.0** — `patches/0200-cpufreq-reflex.patch`
+   (5.10 port of firelzrd/reflex v0.4.0). Built in via
+   `CONFIG_CPU_FREQ_GOV_REFLEX=y`, not the default governor; the S666LN device
+   tree writes `reflex` to policy0/policy6. Pure additions, no KABI slots or
+   new exports; uses GKI's `android_vh_map_util_freq` hook. Needs CI KMI gate
+   (7298/7298), then device toggle/suspend/resume/thermal validation.
 
 ### Deferred / conditional
 
