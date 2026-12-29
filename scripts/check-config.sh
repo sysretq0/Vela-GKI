@@ -20,7 +20,11 @@ check() {
 }
 
 while IFS= read -r line; do
-  case "$line" in ''|'#'*) continue ;; esac
+  case "$line" in
+    '') continue ;;
+    '# CONFIG_'*' is not set') ;;	# disabled-option assertion, not a comment
+    '#'*) continue ;;
+  esac
   check "$line"
 done < "$LIST"
 
@@ -31,4 +35,4 @@ else
 fi
 
 [ "$missing" -eq 0 ] || exit 1
-echo "config assertions OK ($(grep -cvE '^($|#)' "$LIST") checks from $(basename "$LIST"))"
+echo "config assertions OK ($(awk '/^$/{next} /^#/{if ($0 !~ /^# CONFIG_.* is not set$/) next} {n++} END{print n+0}' "$LIST") checks from $(basename "$LIST"))"
