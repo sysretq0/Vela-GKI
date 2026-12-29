@@ -73,9 +73,10 @@ feature-level validation matrix.
   and confirm there are no WARN/BUG/error messages. Exercise an ext4 loop image
   (mount, xattr, unmount, fsck) and confirm stock vendor modules still load.
 
-- BORE (patch 0130): `dmesg | grep -i BORE` shows the BORE 7.0.0 banner,
-  `cat /proc/sys/kernel/sched_bore` is `1`, and
-  `cat /proc/sched_debug | grep -m3 'se\.burst'` shows per-task burst fields.
+- BORE (patch 0130): `cat /proc/sys/kernel/sched_bore` is `1`,
+  `ls /proc/sys/kernel/sched_burst_*` lists the tunables, and
+  `cat /proc/sched_debug | grep -m3 'se\.burst'` shows per-task burst fields
+  (the BORE init printk is not visible through Android `dmesg`).
   Toggle `echo 0 > /proc/sys/kernel/sched_bore` and back to `1` as root
   (directly in an on-device root shell, or via `adb shell su -c`), confirm the
   sysctl changes and no scheduler WARN/BUG appears in `dmesg`.

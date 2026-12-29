@@ -38,6 +38,8 @@ before treating it as stable.
 
 The latest build (2026-12-29) including BORE 7.0.0 boots successfully on
 device; behavior/performance A/B validation below remains to be completed.
+Note: the BORE init printk is not available through `dmesg` on Android;
+check the live sysctl and `/proc/sched_debug` instead.
 
 ## How to test on device
 
@@ -46,7 +48,6 @@ or any terminal app running as uid 0) — no `adb` needed:
 
 ```sh
 id                                                # uid=0(root)
-dmesg | grep -i BORE                              # BORE 7.0.0 banner
 cat /proc/sys/kernel/sched_bore                   # 1 = active
 ls /proc/sys/kernel/sched_burst_*
 cat /proc/sched_debug 2>/dev/null | grep -m3 'se\.burst'
