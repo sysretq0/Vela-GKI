@@ -242,6 +242,23 @@ jobs:
           check 'CONFIG_SYSVIPC_SYSCTL=y'
           check 'CONFIG_POSIX_MQUEUE=y'
           check 'CONFIG_IPC_NS=y'
+          check 'CONFIG_PID_NS=y'
+          check 'CONFIG_DEVTMPFS=y'
+          check 'CONFIG_USER_NS=y'
+          check 'CONFIG_MACVLAN=y'
+          check 'CONFIG_TMPFS_XATTR=y'
+          check 'CONFIG_TMPFS_POSIX_ACL=y'
+          check 'CONFIG_IP6_NF_NAT=y'
+          check 'CONFIG_IP6_NF_TARGET_MASQUERADE=y'
+          check 'CONFIG_IP_NF_TARGET_REJECT=y'
+          check 'CONFIG_IP6_NF_TARGET_REJECT=y'
+          check 'CONFIG_NETFILTER_XT_TARGET_LOG=y'
+          check 'CONFIG_NETFILTER_XT_MATCH_RECENT=y'
+          check 'CONFIG_IP_SET=y'
+          check 'CONFIG_IP_SET_HASH_IP=y'
+          check 'CONFIG_IP_SET_HASH_NET=y'
+          check 'CONFIG_NETFILTER_XT_SET=y'
+          check 'CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y'
           NM="$PWD/toolchain/clang-r639965/bin/llvm-nm"
           OD="$PWD/toolchain/clang-r639965/bin/llvm-objdump"
           "$NM" out/android12-5.10/common/vmlinux | grep -E ' [A-Za-z] __stack_chk_guard$' >/dev/null

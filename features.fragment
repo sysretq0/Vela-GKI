@@ -16,3 +16,14 @@ CONFIG_POSIX_MQUEUE_SYSCTL=y
 CONFIG_SYSVIPC=y
 CONFIG_SYSVIPC_SYSCTL=y
 CONFIG_IPC_NS=y
+
+# Droidspaces container support (GKI kABI-safe set; do not add
+# CFS_BANDWIDTH/CGROUP_PIDS here - those change exported layouts/CRCs)
+CONFIG_PID_NS=y
+CONFIG_DEVTMPFS=y
+# CONFIG_DEVTMPFS_MOUNT is not set
+# Optional Droidspaces features
+CONFIG_USER_NS=y
+CONFIG_MACVLAN=y
+CONFIG_TMPFS_XATTR=y
+CONFIG_TMPFS_POSIX_ACL=y
