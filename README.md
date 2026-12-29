@@ -36,6 +36,7 @@ in but disabled by default. See `docs/TESTING.md` for the remaining matrix.
 - Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options, nftables/iptables-nft and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)
 - Configurable default `vm.max_map_count` (1048576 in `features.fragment`) for Wine/Proton/Winlator
 - ADIOS 4.0.0-rc1 (Adaptive Deadline I/O Scheduler) built in, opt-in per device (`echo adios > /sys/block/<dev>/queue/scheduler`); default scheduler unchanged
+- Binder descriptor bitmap lookup (upstream `15d9da3f818c`), bitmap kept in `binder_proc_ext` so `binder_proc` KMI layout is unchanged
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
   cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
