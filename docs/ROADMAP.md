@@ -29,6 +29,12 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
    OneFeiFan). O(n) refs_by_desc scan replaced by a dbitmap stored in
    `binder_proc_ext`, keeping `binder_proc` KMI layout unchanged. No config
    change. Needs build/KMI gate and IPC benchmark on device.
+5. **Container security fixes** — `patches/0190-container-security-fixes.patch`
+   (OneFeiFan 5.10 series): overlayfs cross-sb copy permission check
+   (CVE-2026-68448), cpuset v2-mode race (CVE-2026-98972), nfnetlink_log /
+   nf_log_* pre_exit teardown race (CVE-2026-93288). The dcache
+   CVE-2026-98984 and rtmutex CVE-2026-43499 fixes are already in 5.10.276.
+   No KABI impact.
 
 ### Deferred / conditional
 

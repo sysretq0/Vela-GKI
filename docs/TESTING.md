@@ -123,6 +123,10 @@ areas.
 - Binder descriptor bitmap (patch 0180): app launches, SurfaceFlinger/input and
   binder-heavy workloads run normally; `dmesg | grep -i binder` has no ref/desc
   warnings or new failures, and the stock vendor modules still load (KMI gate).
+- Container security fixes (patch 0190): overlayfs copy_file_range across
+  layers still works, `unshare -n`/netns teardown with nftables/ULOG/NFLOG logging
+  active produces no warnings or use-after-free splats, and cpuset v2
+  containers behave as before.
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
