@@ -72,6 +72,16 @@ Run before shipping a kernel build.
   `echo 0 > /proc/sys/kernel/sched_bore` and verify UI/CPU-bound workloads
   remain responsive with no sched warnings; re-enable with `echo 1`.
 
+- futex_waitv (patch 0140): `syscall 449` returns a real futex index/error
+  (not `-ENOSYS`); test a `FUTEX_WAITV` waiter with two words, timeout and
+  wake paths, or run Wine/Proton with `WINEFSYNC_FUTEX_WAITV=1`; `dmesg` has
+  no futex warnings.
+- POSIX MQ / SysV IPC / IPC namespaces (patches 0145, 0150): `mq_open`,
+  `mq_send`/`mq_receive`, `/proc/sys/fs/mqueue` exist; `ipcmk -M`/`-S`,
+  `ipcs`, `shmat` and `semop` work; `unshare -i` (or `/proc/self/ns/ipc`)
+  creates a private IPC namespace; `/proc/sysvipc/{sem,msg,shm}` list entries;
+  `dmesg` has no ipc warnings and module/ABI checks stay clean.
+
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
 (`workflow_dispatch` / `v*` tag) is the compile + strict KMI gate, and device

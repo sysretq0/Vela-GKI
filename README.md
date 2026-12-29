@@ -21,6 +21,8 @@ touching vendor modules or the vendor_boot image.
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
 - Post-5.10.276 filesystem correctness/security backports (ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt)
 - BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; enabled by default, `kernel.sched_bore=0` disables; see `docs/BORE.md`)
+- `futex_waitv()` syscall (449) for Wine/Proton/Box64 multi-futex waits
+- POSIX message queues, System V IPC and IPC namespaces, enabled using one `user_struct` KABI slot and one `task_struct` KABI slot
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
   cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
@@ -112,6 +114,8 @@ patches, KMI analysis), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
 - [firelzrd/bore-scheduler](https://github.com/firelzrd/bore-scheduler) — BORE 7.0.0 by Masahito Suzuki;
   android12-5.10 CFS adaptation based on the 5.10 backport in
   [riza220201/itel-rs4-kernel](https://github.com/riza220201/itel-rs4-kernel)
+- `futex_waitv()` by André Almeida (Collabora); SysV IPC/POSIX MQ KABI
+  adaptations for android12-5.10
 - AOSP Clang prebuilts
 
 ## License

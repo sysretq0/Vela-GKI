@@ -25,3 +25,6 @@
 0120-post510276-fs-core-fixes.patch fs: backport post-5.10.276 VFS/FUSE/overlay fixes
 0125-post510276-ext4-migration-fixes.patch ext4: backport post-5.10.276 migration error-path fixes
 0130-sched-bore-7.0-point.patch sched: backport BORE 7.0.0 to 5.10 CFS (single KABI slot)
+0140-futex-waitv.patch futex: backport futex_waitv syscall (449) to 5.10
+0145-posix-mqueue-kabi.patch posix-mqueue: enable POSIX MQ using one user_struct KABI slot
+0150-sysvipc-single-slot.patch ipc: enable SYSVIPC with one task_struct KABI slot

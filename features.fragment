@@ -7,3 +7,12 @@ CONFIG_LRU_GEN_ENABLED=y
 
 # BORE burst-oriented CFS scheduler (firelzrd)
 CONFIG_SCHED_BORE=y
+
+# POSIX message queues (uses user_struct KABI reserve slot 1)
+CONFIG_POSIX_MQUEUE=y
+CONFIG_POSIX_MQUEUE_SYSCTL=y
+
+# System V IPC + IPC namespaces (single task_struct KABI slot)
+CONFIG_SYSVIPC=y
+CONFIG_SYSVIPC_SYSCTL=y
+CONFIG_IPC_NS=y
