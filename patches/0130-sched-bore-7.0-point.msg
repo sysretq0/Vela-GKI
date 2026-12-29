@@ -12,3 +12,7 @@ struct bore_ctx and referenced by a single pointer in sched_entity's
 ANDROID_KABI_RESERVE slot 1; slots 2-4 remain untouched reserves. The flow
 is alloc/free in fork.c, reset in __sched_fork(), and null-safe accessors,
 so the vendor ABI stays intact. Runtime toggle: kernel.sched_bore=0.
+
+Allocation failure in dup_task_struct() leaves the context NULL and simply
+disables BORE for that task instead of failing fork; all accessors and
+teardown paths are NULL-safe.
