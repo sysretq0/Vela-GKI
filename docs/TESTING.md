@@ -3,13 +3,25 @@
 Run before shipping a kernel build.
 
 **Current device status (2026-12-29):** the latest build with the filesystem
-backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140),
+backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140/0142),
 `POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150) and the Droidspaces config
-booted successfully on device. Device test results: BBRv3 worked great,
-Droidspaces worked, Android 17 QPR2 BPF compatibility worked on device, MGLRU
-worked well, clk global lookup made boot noticeably faster; BORE tested poorly
-(higher heat) and is now disabled by default. The checks below remain the
-feature-level validation matrix.
+booted successfully on device.
+
+### Device validation results (reported on device, 2026-12-29)
+
+| Area | Result | Notes |
+|---|---|---|
+| Boot to home screen | PASS | Latest series booted cleanly |
+| BBRv3 | PASS | Worked great |
+| Droidspaces | PASS | Worked (namespaces/IPC/devtmpfs configured) |
+| Android 17 QPR2 BPF compatibility | PASS | Worked on device |
+| MGLRU (older v14 backport) | PASS | Worked well; known limitations remain |
+| clk global lookup | PASS | Boot noticeably faster |
+| BORE 7.0.0 | FAIL / off | Higher heat; default changed to off (`sched_bore=0`) |
+| Filesystem soak, futex_waitv, POSIX MQ/SYSVIPC standalone, NTSync | PENDING | Checks below not yet recorded |
+
+The checks below remain the feature-level validation matrix for the pending
+areas.
 
 
 - Boot to home screen; `dmesg | grep -iE 'fuse|bpf|stack'` has no new errors.
@@ -83,10 +95,10 @@ feature-level validation matrix.
   fields (the BORE init printk is not visible through Android `dmesg`).
   Opt-in testing compares `sched_bore=0` vs `1`; revert with `echo 0`.
 
-- futex_waitv (patch 0140): `syscall 449` returns a real futex index/error
-  (not `-ENOSYS`); test a `FUTEX_WAITV` waiter with two words, timeout and
-  wake paths, or run Wine/Proton with `WINEFSYNC_FUTEX_WAITV=1`; `dmesg` has
-  no futex warnings.
+- futex_waitv (patches 0140/0142): `syscall 449` returns a real futex
+  index/error (not `-ENOSYS`) from both 64-bit and 32-bit processes; test a
+  `FUTEX_WAITV` waiter with two words, timeout and wake paths, or run
+  Wine/Proton with `WINEFSYNC_FUTEX_WAITV=1`; `dmesg` has no futex warnings.
 - POSIX MQ / SysV IPC / IPC namespaces (patches 0145, 0150): `mq_open`,
   `mq_send`/`mq_receive`, `/proc/sys/fs/mqueue` exist; `ipcmk -M`/`-S`,
   `ipcs`, `shmat` and `semop` work; `unshare -i` (or `/proc/self/ns/ipc`)

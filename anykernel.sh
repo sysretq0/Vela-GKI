@@ -28,17 +28,60 @@ no_magisk_check=1
 
 . tools/ak3-core.sh
 
-# GKI check: only 5.10 kernels allowed
-kernel_version=$(cat /proc/version | awk -F '-' '{print $1}' | awk '{print $3}')
-case $kernel_version in
-    5.10*) gki_supported=true ;;
-    *) gki_supported=false ;;
-esac
-ui_print " " "  -> GKI 5.10 kernel: $gki_supported"
-$gki_supported || abort "  -> Non-GKI/5.10 device, abort."
-
-# boot install
+# boot install (split first so we can inspect the TARGET boot image, not the
+# recovery/flasher kernel)
 split_boot
+
+# Verify the target boot kernel is android12-5.10 KMI generation 9.
+# Running recovery/flasher kernel can be unrelated (A/B, custom recovery).
+target_ver=""
+target_kmi=""
+tmp_kernel="$AKHOME/.vela-target-kernel"
+for kf in "$SPLITIMG/kernel" "$SPLITIMG/kernel.gz" "$SPLITIMG/kernel.gz-dtb"; do
+    [ -f "$kf" ] || continue
+    rm -f "$tmp_kernel"
+    if command -v magiskboot >/dev/null 2>&1; then
+        magiskboot decompress "$kf" "$tmp_kernel" >/dev/null 2>&1 || true
+    fi
+    if [ ! -s "$tmp_kernel" ]; then
+        case "$(od -An -tx1 -N2 "$kf" 2>/dev/null | tr -d ' \n')" in
+            1f8b) gzip -dc "$kf" > "$tmp_kernel" 2>/dev/null || true ;;
+        esac
+    fi
+    scan="$tmp_kernel"
+    [ -s "$scan" ] || scan="$kf"
+    ver=$(grep -aoE '5\.10\.[0-9][0-9A-Za-z._+-]*' "$scan" 2>/dev/null | head -n1)
+    if [ -n "$ver" ]; then
+        target_ver="$ver"
+        target_kmi=$(grep -aoE '5\.10\.[0-9][0-9A-Za-z._+-]*-android12-9' "$scan" 2>/dev/null | head -n1)
+        break
+    fi
+done
+rm -f "$tmp_kernel"
+
+if [ -n "$target_ver" ]; then
+    case "$target_ver" in
+        5.10*) ;;
+        *) abort "  -> Target boot kernel $target_ver is not 5.10, abort." ;;
+    esac
+fi
+
+if [ -n "$target_kmi" ]; then
+    ui_print " " "  -> Target boot kernel: $target_kmi (android12-9 OK)"
+elif [ -f "$AKHOME/allow-any-5.10" ]; then
+    ui_print " " "  -> allow-any-5.10 override present; 5.10 target check only"
+    if [ -n "$target_ver" ]; then
+        ui_print " " "  -> Target boot kernel: $target_ver"
+    else
+        ui_print " " "  -> Target boot kernel version not readable"
+    fi
+else
+    if [ -n "$target_ver" ]; then
+        abort "  -> Target boot kernel $target_ver is not android12-9 KMI; abort. Create allow-any-5.10 in the zip to force a 5.10-only flash."
+    else
+        abort "  -> Could not verify target boot kernel is android12-9 KMI; abort. Create allow-any-5.10 in the zip to force."
+    fi
+fi
 
 if [ -f "$SPLITIMG/ramdisk.cpio" ]; then
     unpack_ramdisk

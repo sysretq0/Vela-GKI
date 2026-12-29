@@ -62,6 +62,9 @@ checks remain in `docs/TESTING.md`.
 1. Download `Vela-GKI-@TAG@-AnyKernel3.zip`.
 2. Flash it with Kernel Flasher (AnyKernel3 mode) or another
    AnyKernel3-compatible flasher. Keep a backup of your stock boot image.
+   The installer verifies the target boot image is a 5.10 `android12-9`
+   KMI kernel; if you intentionally need a 5.10-only override, add an empty
+   `allow-any-5.10` file to the zip root.
 3. Reboot and verify with `adb shell uname -r` - it should report `@KREL@`.
 
 ## Quick checks

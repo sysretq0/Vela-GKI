@@ -18,6 +18,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
 COMMON_BRANCH="${COMMON_BRANCH:-android12-5.10-lts}"
+# Pin the exact ACK commit this patch series was validated against. The branch
+# tip is moving; never silently build against a different base.
+COMMON_REV="${COMMON_REV:-5d61024e7d2e8ef69dfa5406dd20dc91c28b7f95}"
 BUILD_REV="${BUILD_REV:-master-kernel-build-2021}"
 CLANG_VERSION="${CLANG_VERSION:-r639965}"
 BRAND="${BRAND:-Vela-GKI}"
@@ -37,6 +40,21 @@ clone() { # path repo [branch]
 
 # 1. Kernel source (the only big repo).
 clone common kernel/common "$COMMON_BRANCH"
+if [ -n "$COMMON_REV" ]; then
+  if ! git -C common cat-file -e "${COMMON_REV}^{commit}" 2>/dev/null; then
+    if ! git -C common fetch -q --depth=1 origin "$COMMON_REV" 2>/dev/null; then
+      git -C common fetch -q origin "$COMMON_REV"
+    fi
+  fi
+  if [ "$(git -C common rev-parse HEAD)" != "$COMMON_REV" ]; then
+    if [ -n "$(git -C common status --porcelain)" ]; then
+      echo "FATAL: common/ has uncommitted changes; cannot pin $COMMON_REV" >&2
+      exit 1
+    fi
+    echo "== pin common at $COMMON_REV"
+    git -C common checkout -q --detach "$COMMON_REV"
+  fi
+fi
 
 # 2. Build scripts / configs / prebuilts build.sh needs.
 clone build kernel/build "$BUILD_REV"
@@ -69,12 +87,13 @@ if [ -d patches ] && [ -f patches/series ]; then
       echo "== apply $pf"
       git -C common apply "$ROOT/patches/$pf"
       commit_common "$subject" "$ROOT/patches/${pf%.patch}.msg"
+    elif git -C common apply --reverse --check "$ROOT/patches/$pf" 2>/dev/null; then
+      echo "== already applied $pf"
+    else
+      echo "FATAL: $pf does not apply cleanly to $COMMON_REV" >&2
+      exit 1
     fi
   done < patches/series
-  # Commit anything already applied by an older bootstrap.
-  if [ -n "$(git -C common status --porcelain)" ]; then
-    commit_common "Vela-GKI: apply pending kernel patches"
-  fi
 fi
 
 # 3. Toolchain: AOSP Clang via scripts/setup-google-clang.sh (pruned), not the manifest prebuilt.
