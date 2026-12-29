@@ -8,6 +8,13 @@ The kernel keeps the stock GKI KMI and is packaged with AnyKernel3, so it can
 be flashed over the stock boot partition of a compatible device without
 touching vendor modules or the vendor_boot image.
 
+## Device status
+
+The latest build (2026-12-29) including the filesystem backports, BORE 7.0.0,
+`futex_waitv`, POSIX message queues, single-slot SYSVIPC and the Droidspaces
+configuration boots successfully to the home screen on device. Feature-specific
+soak/functional checks remain listed in `docs/TESTING.md`.
+
 ## Features
 
 - Linux 5.10.276 Android Common Kernel (`android12-5.10-lts`, KMI generation 9)

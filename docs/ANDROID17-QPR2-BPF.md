@@ -5,9 +5,10 @@ SDK 37.2) on a 5.10 kernel with the stock GKI KMI, and what the ROM
 building community does for the same problem.
 
 Status: patches `0040`–`0055` are in `patches/` and statically verified
-to apply to 5.10.276 in series order; the CI build and on-device checks
-below are still required. Verified KMI facts: no exported symbol is
-added, removed or modified (the exported
+to apply to 5.10.276 in series order. The latest build (2026-12-29) boots
+successfully on device; the detailed BPF loader/DNS checks below remain
+manual. Verified KMI facts: no exported symbol is added, removed or modified
+(the exported
 `__cgroup_bpf_run_filter_sock_addr()` prototype is unchanged; a new
 non-exported `..._flags()` helper carries the bind flag), and only the
 root loader processes see the 5.15 release string.
@@ -105,7 +106,7 @@ kernel; only the BPF loader processes are told 5.15.
 
 ## Limitations
 
-- Not hardware-tested in this repository; CI only compiles the kernel.
+- Boot-tested on device (2026-12-29); the detailed BPF loader/DNS checks above remain manual.
 - Android 17 QPR2's eBPF kernel telemetry (`/sys/fs/bpf/kernelstats/`)
   and Wattson require GKI 6.1+ and are skipped at 5.15 by design.
 - `android12-5.10` is EOL from Android 17 QPR1 per AOSP; CTS/VTS may

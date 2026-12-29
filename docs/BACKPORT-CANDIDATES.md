@@ -1,6 +1,6 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-> Status: as of patch series through 0150 (futex_waitv, POSIX MQ, single-slot SYSVIPC). Backport sources
+> Status: as of patch series through 0150 (futex_waitv, POSIX MQ, single-slot SYSVIPC) plus the Droidspaces config set; latest build booted on device 2026-12-29. Backport sources
 > are our own CloudFox-Kernel
 > (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
 > `android12-5.10-cloudfox` (73 commits ahead of its
