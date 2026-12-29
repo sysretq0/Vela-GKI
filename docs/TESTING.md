@@ -111,6 +111,10 @@ areas.
   overlayfs, FUSE/TUN, user namespaces and tmpfs ACL/xattr probes pass; verify
   `/proc/self/ns/pid` and `/dev` devtmpfs work. `CFS_BANDWIDTH`/`CGROUP_PIDS`
   are intentionally off, so `--cpus`/`--pids-limit` are expected to be skipped.
+  Also check `nft list tables` works inside the container (`nftables` config).
+- vm.max_map_count (patch 0160): `adb shell cat /proc/sys/vm/max_map_count`
+  reports `1048576`; a Wine/Proton/Winlator workload with many mappings starts
+  without hitting the stock 65530 limit.
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build

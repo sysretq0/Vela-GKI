@@ -29,3 +29,4 @@
 0142-arm64-compat-futex-waitv.patch arm64: wire futex_waitv into the 32-bit compat syscall table
 0145-posix-mqueue-kabi.patch posix-mqueue: enable POSIX MQ using one user_struct KABI slot
 0150-sysvipc-single-slot.patch ipc: enable SYSVIPC with one task_struct KABI slot
+0160-max-map-count-default.patch mm: make the default vm.max_map_count configurable
