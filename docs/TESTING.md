@@ -76,8 +76,9 @@ feature-level validation matrix.
 - BORE (patch 0130): `dmesg | grep -i BORE` shows the BORE 7.0.0 banner,
   `cat /proc/sys/kernel/sched_bore` is `1`, and
   `cat /proc/sched_debug | grep -m3 'se\.burst'` shows per-task burst fields.
-  Toggle `echo 0 > /proc/sys/kernel/sched_bore` and back to `1` as root,
-  confirm the sysctl changes and no scheduler WARN/BUG appears in `dmesg`.
+  Toggle `echo 0 > /proc/sys/kernel/sched_bore` and back to `1` as root
+  (directly in an on-device root shell, or via `adb shell su -c`), confirm the
+  sysctl changes and no scheduler WARN/BUG appears in `dmesg`.
   Run an A/B responsiveness check (`sched_bore=0` vs `1`) with background CPU
   load (`yes > /dev/null` on each CPU, killed after), measuring app launch
   (`am start -W`), UI jank (`dumpsys gfxinfo`), and throughput/battery; check
