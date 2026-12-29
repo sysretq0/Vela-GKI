@@ -1,6 +1,6 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-> Status: as of patch series through 0100 (clk hashtable). Backport sources
+> Status: as of patch series through 0125 (post-5.10.276 filesystem fixes). Backport sources
 > are our own CloudFox-Kernel
 > (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
 > `android12-5.10-cloudfox` (73 commits ahead of its
@@ -43,7 +43,7 @@ Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
 | Patch | Upstream | Notes |
 |---|---|---|
 | 0060 | `cf30f6a5f0c6` lib: zstd: Add kernel-specific API (v6.11) | Ports crypto/zstd, btrfs, f2fs, incfs, pstore, squashfs, decompress_unzstd to the `zstd_*` kernel API. Rebased to 5.10.276 f2fs (`dic->sbi`) context. |
-| 0062 | `4ff23a6547b8` f2fs: set zstd compress level correctly | The API conversion passed `F2FS_ZSTD_DEFAULT_CLEVEL` instead of the configured level; this fixes it. |
+| 0062 | `4ff23a6547b8` f2fs: set zstd compress level correctly | The API conversion passed `F2FS_ZSTD_DEFAULT_CLEVEL` instead of the configured level, and `set_compress_context()` only recorded `compress_level` for LZ4; both halves are included. |
 | 0064 | `65d1f5507ed2` zstd: Import upstream v1.5.7 (v6.15) + fixes | Full split-layout v1.5.7 import (`common/`, `compress/`, `decompress/`, `*_module.c`) plus `decompress_sources.h`, `ZSTD_COMMON` split and follow-up fixes (`0a8ea235837c`, `ae8d67b2117f`, `1974990cca43`, `7416cdc9b9c1`, `637a642f5ca5`, `780f6a9afe8b`, `038505c41f0a`, `77618db34645`). Final files match mainline `linux/master` except `asm/unaligned.h` for 5.10 and three whitespace cleanups. Frame format/xxh64 unchanged. |
 | 0070 | `cc47f07234f7` crypto: lzo: Fix compression buffer overrun (CVE-2025-38068) + `15ee9666c195` lib/lzo: check output space before writing the RLE header | Bounded `*_safe` compressors used by crypto lzo/lzo-rle; fs callers keep fast path. CloudFox's `bff722049a` misses the Oct 2026 follow-up fix (RLE 2-byte header written before bounds check); this series includes it. |
 | 0075 | `4b62813f5e7d` xz: Add ARM64 BCJ filter (v6.2) | Adds `XZ_DEC_ARM64` (default y). Low practical impact on Android boot (boot image is not xz), but small and KMI-safe. |
@@ -51,10 +51,20 @@ Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
 | 0085 | `8199762f2ab1` arm64: mm: Batch dsb and isb when populating pgtables | Defers DSB/ISB until after the whole pte table is written (uses `set_pte_nosync()` + existing `pte_clear_fixmap()` barrier). |
 | 0090 | `5da226dbfce3` mm: skip CMA pages when they are not available | Adds the classic-LRU `isolate_lru_pages()` call site; `skip_cma()` already exists in Vela's MGLRU backport (patch 0028), which uses it in `page_inc_gen()`. Avoids unproductive CMA reclaim and premature OOM on CMA-heavy SoCs. No duplicate helper. |
 | 0100 | `4bf2d2744e64` clk: Use hashtable for global clk lookups | Replaces the recursive tree walk in `clk_core_lookup()` with a hashtable; speeds up clk registration/boot on clock-heavy SoCs. `struct clk_core` is private to `drivers/clk/clk.c`; no exported symbol or ABI-visible type changes. |
+| 0110 | post-5.10.276 ext4/jbd2 fixes | 16 upstream fixes (readdir 32-bit truncation, inline-data `e_value_offs` bounds, `ext4_xattr_set_entry()` OOB memmove, fast-commit replay validation/errors, migration extent/error handling, buffer_head leak, shrinker accounting, GROUP_ADD UAPI bounds). |
+| 0115 | post-5.10.276 f2fs fixes | 4 upstream fixes (page_mkwrite i_size race, compressed-block CP persistence, IPU submit accounting, readonly segment checks). |
+| 0120 | post-5.10.276 VFS/FUSE/overlay fixes | 22 upstream fixes across fuse, overlayfs, namei, proc, super/VFS, fscrypt, eventpoll and virtiofs (UAF, bounds, lookup/remount and readdiredge cases). |
+| 0125 | post-5.10.276 ext4 migration fixes | Follow-ups to `ad82c63eed77` in 0110 completing partial-migration / extent-tree ownership cleanup. |
 
-All patches apply cleanly to 5.10.276 with
-`git apply --check --whitespace=error-all` in series order. No existing
+All patches apply cleanly to 5.10.276 in series order. No existing
 KMI-listed symbol or CRC changes. KMI build check still needs the CI run.
+
+Filesystem fixes 0110-0125 are backported from
+`lifeats666ln/kernel_common-5.10` (`android12-5.10`) post-5.10.276 commits,
+preserving their upstream commit provenance in each `.msg`. They cover
+ext4, f2fs, fuse, overlayfs, VFS/namei/proc, fscrypt and jbd2/eventpoll;
+WildKernels' non-upstream filesystem tuning patches and the EROFS ARM64 LZ4
+ASM path were intentionally not taken.
 
 ## Rejected / not applicable
 

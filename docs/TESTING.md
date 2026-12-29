@@ -60,6 +60,12 @@ Run before shipping a kernel build.
   lists all expected clocks with no duplicates/missing entries, `dmesg | grep -i clk`
   has no errors, and modules that register clocks (display, camera, modem) load cleanly.
 
+- Filesystem backports (0110-0125): mount f2fs `/data` with
+  `compress_algorithm=zstd` and a non-default `compress_level`; create, read,
+  overwrite, delete and power-cycle files; run `dmesg | grep -iE 'ext4|f2fs|jbd2|fuse|ovl'`
+  and confirm there are no WARN/BUG/error messages. Exercise an ext4 loop image
+  (mount, xattr, unmount, fsck) and confirm stock vendor modules still load.
+
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
 (`workflow_dispatch` / `v*` tag) is the compile + strict KMI gate, and device

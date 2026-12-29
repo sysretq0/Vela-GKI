@@ -19,6 +19,7 @@ touching vendor modules or the vendor_boot image.
 - BBRv3 + PLB congestion control by default; CAKE, ipset and netfilter helpers
 - NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
+- Post-5.10.276 filesystem correctness/security backports (ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt)
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
   cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
@@ -100,7 +101,7 @@ patches, KMI analysis), `docs/MGLRU.md`, `docs/TESTING.md`.
   provenance rather than third-party credit
 - `android13-5.10` Multi-Gen LRU backport (Yu Zhao's MGLRU)
 - [lifeats666ln/kernel_common-5.10](https://github.com/lifeats666ln/kernel_common-5.10)
-  for the MGLRU ABI-restoration commits for `android12-5.10`
+  for the MGLRU ABI-restoration commits and post-5.10.276 filesystem fixes for `android12-5.10`
 - [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)
   for the BBRv3 and NTSync 5.10 backports
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) and the

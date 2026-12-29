@@ -20,3 +20,7 @@
 0085-arm64-mm-batch-dsb-isb-populating-pgtables.patch arm64: mm: batch dsb and isb when populating pgtables
 0090-mm-skip-cma-pages-when-not-available.patch mm: skip CMA pages when they are not available
 0100-clk-hashtable-global-lookups.patch clk: use hashtable for global clk lookups
+0110-post510276-ext4-fixes.patch ext4: backport post-5.10.276 correctness fixes
+0115-post510276-f2fs-fixes.patch f2fs: backport post-5.10.276 correctness fixes
+0120-post510276-fs-core-fixes.patch fs: backport post-5.10.276 VFS/FUSE/overlay fixes
+0125-post510276-ext4-migration-fixes.patch ext4: backport post-5.10.276 migration error-path fixes

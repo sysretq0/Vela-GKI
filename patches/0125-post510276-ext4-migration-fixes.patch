@@ -1,0 +1,108 @@
+diff --git a/fs/ext4/ext4.h b/fs/ext4/ext4.h
+index 38006898f..58af8852b 100644
+--- a/fs/ext4/ext4.h
++++ b/fs/ext4/ext4.h
+@@ -3594,6 +3594,7 @@ struct ext4_extent;
+  */
+ #define EXT_MAX_BLOCKS	0xffffffff
+ 
++extern void ext4_ext_init_root(struct inode *inode);
+ extern void ext4_ext_tree_init(handle_t *handle, struct inode *inode);
+ extern int ext4_ext_index_trans_blocks(struct inode *inode, int extents);
+ extern int ext4_ext_map_blocks(handle_t *handle, struct inode *inode,
+diff --git a/fs/ext4/extents.c b/fs/ext4/extents.c
+index c45084c51..e394cada4 100644
+--- a/fs/ext4/extents.c
++++ b/fs/ext4/extents.c
+@@ -858,7 +858,11 @@ ext4_ext_binsearch(struct inode *inode,
+ 
+ }
+ 
+-void ext4_ext_tree_init(handle_t *handle, struct inode *inode)
++/*
++ * Initialize the extent tree of inode. This only changes the in-memory
++ * inode, the caller has to mark the inode dirty.
++ */
++void ext4_ext_init_root(struct inode *inode)
+ {
+ 	struct ext4_extent_header *eh;
+ 
+@@ -868,6 +872,11 @@ void ext4_ext_tree_init(handle_t *handle, struct inode *inode)
+ 	eh->eh_magic = EXT4_EXT_MAGIC;
+ 	eh->eh_max = cpu_to_le16(ext4_ext_space_root(inode, 0));
+ 	eh->eh_generation = 0;
++}
++
++void ext4_ext_tree_init(handle_t *handle, struct inode *inode)
++{
++	ext4_ext_init_root(inode);
+ 	ext4_mark_inode_dirty(handle, inode);
+ }
+ 
+diff --git a/fs/ext4/migrate.c b/fs/ext4/migrate.c
+index 5d909d885..ab0b87f5b 100644
+--- a/fs/ext4/migrate.c
++++ b/fs/ext4/migrate.c
+@@ -327,6 +327,12 @@ static int ext4_ext_swap_inode_data(handle_t *handle, struct inode *inode,
+ 	 */
+ 	ext4_set_inode_flag(inode, EXT4_INODE_EXTENTS);
+ 	memcpy(ei->i_data, tmp_ei->i_data, sizeof(ei->i_data));
++	/*
++	 * The extent tree belongs to the inode now. Make tmp_inode's extent
++	 * tree empty, so that cleaning up tmp_inode can't free the tree
++	 * blocks, if we fail to finish the migration.
++	 */
++	ext4_ext_init_root(tmp_inode);
+ 
+ 	/*
+ 	 * Update i_blocks with the new blocks that got
+@@ -336,10 +342,13 @@ static int ext4_ext_swap_inode_data(handle_t *handle, struct inode *inode,
+ 	 * While converting to extents we need not
+ 	 * update the original inode i_blocks for extent blocks
+ 	 * via quota APIs. The quota update happened via tmp_inode already.
++	 * Clear tmp_inode i_blocks to avoid truncating original data blocks
++	 * in case we fail to finish the migration.
+ 	 */
+ 	spin_lock(&inode->i_lock);
+ 	inode->i_blocks += tmp_inode->i_blocks;
+ 	spin_unlock(&inode->i_lock);
++	tmp_inode->i_blocks = 0;
+ 	up_write(&EXT4_I(inode)->i_data_sem);
+ 
+ 	/*
+@@ -559,18 +568,13 @@ int ext4_ext_migrate(struct inode *inode)
+ 		if (retval && !ext4_test_inode_flag(inode, EXT4_INODE_EXTENTS))
+ 			/*
+ 			 * if we fail to swap inode data free the extent
+-			 * details of the tmp inode
++			 * details of the tmp inode.  If the tree was already
++			 * moved to the original inode, the tmp_inode has an
++			 * empty tree and there is nothing to free.
+ 			 */
+ 			free_ext_block(handle, tmp_inode);
+ 	}
+ 
+-	/* We mark the tmp_inode dirty via ext4_ext_tree_init. */
+-	err = ext4_journal_ensure_credits(handle, 1, 0);
+-	if (err < 0) {
+-		if (!retval)
+-			retval = err;
+-		goto out_stop;
+-	}
+ 	/*
+ 	 * Mark the tmp_inode as of size zero
+ 	 */
+@@ -587,6 +591,13 @@ int ext4_ext_migrate(struct inode *inode)
+ 	tmp_inode->i_blocks = 0;
+ 	EXT4_I(tmp_inode)->i_csum_seed = tmp_csum_seed;
+ 
++	/* We mark the tmp_inode dirty via ext4_ext_tree_init. */
++	err = ext4_journal_ensure_credits(handle, 1, 0);
++	if (err < 0) {
++		if (!retval)
++			retval = err;
++		goto out_stop;
++	}
+ 	/* Reset the extent details */
+ 	ext4_ext_tree_init(handle, tmp_inode);
+ out_stop:

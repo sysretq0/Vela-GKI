@@ -1,0 +1,380 @@
+diff --git a/fs/ext4/dir.c b/fs/ext4/dir.c
+index c3b0a74e1..f08cacb4b 100644
+--- a/fs/ext4/dir.c
++++ b/fs/ext4/dir.c
+@@ -255,7 +255,7 @@ static int ext4_readdir(struct file *file, struct dir_context *ctx)
+ 							    sb->s_blocksize);
+ 			}
+ 			offset = i;
+-			ctx->pos = (ctx->pos & ~(sb->s_blocksize - 1))
++			ctx->pos = (ctx->pos & ~((loff_t)sb->s_blocksize - 1))
+ 				| offset;
+ 			file->f_version = inode_query_iversion(inode);
+ 		}
+diff --git a/fs/ext4/extents_status.c b/fs/ext4/extents_status.c
+index be3b3ccbf..917636cff 100644
+--- a/fs/ext4/extents_status.c
++++ b/fs/ext4/extents_status.c
+@@ -151,7 +151,7 @@ static int __es_remove_extent(struct inode *inode, ext4_lblk_t lblk,
+ 			      struct extent_status *prealloc);
+ static int es_reclaim_extents(struct ext4_inode_info *ei, int *nr_to_scan);
+ static int __es_shrink(struct ext4_sb_info *sbi, int nr_to_scan,
+-		       struct ext4_inode_info *locked_ei);
++		       struct ext4_inode_info *locked_ei, int *nr_scanned);
+ static int __revise_pending(struct inode *inode, ext4_lblk_t lblk,
+ 			    ext4_lblk_t len,
+ 			    struct pending_reservation **prealloc);
+@@ -1544,7 +1544,7 @@ int ext4_es_remove_extent(struct inode *inode, ext4_lblk_t lblk,
+ }
+ 
+ static int __es_shrink(struct ext4_sb_info *sbi, int nr_to_scan,
+-		       struct ext4_inode_info *locked_ei)
++		       struct ext4_inode_info *locked_ei, int *nr_scanned)
+ {
+ 	struct ext4_inode_info *ei;
+ 	struct ext4_es_stats *es_stats;
+@@ -1553,6 +1553,7 @@ static int __es_shrink(struct ext4_sb_info *sbi, int nr_to_scan,
+ 	int nr_to_walk;
+ 	int nr_shrunk = 0;
+ 	int retried = 0, nr_skipped = 0;
++	int orig_nr_to_scan = nr_to_scan;
+ 
+ 	es_stats = &sbi->s_es_stats;
+ 	start_time = ktime_get();
+@@ -1612,6 +1613,8 @@ static int __es_shrink(struct ext4_sb_info *sbi, int nr_to_scan,
+ 		nr_shrunk = es_reclaim_extents(locked_ei, &nr_to_scan);
+ 
+ out:
++	*nr_scanned = orig_nr_to_scan - nr_to_scan;
++
+ 	scan_time = ktime_to_ns(ktime_sub(ktime_get(), start_time));
+ 	if (likely(es_stats->es_stats_scan_time))
+ 		es_stats->es_stats_scan_time = (scan_time +
+@@ -1649,15 +1652,36 @@ static unsigned long ext4_es_scan(struct shrinker *shrink,
+ 	struct ext4_sb_info *sbi = container_of(shrink,
+ 					struct ext4_sb_info, s_es_shrinker);
+ 	int nr_to_scan = sc->nr_to_scan;
+-	int ret, nr_shrunk;
++	int ret, nr_shrunk, nr_scanned;
+ 
+ 	ret = percpu_counter_read_positive(&sbi->s_es_stats.es_stats_shk_cnt);
+ 	trace_ext4_es_shrink_scan_enter(sbi->s_sb, nr_to_scan, ret);
+ 
+-	nr_shrunk = __es_shrink(sbi, nr_to_scan, NULL);
++	nr_shrunk = __es_shrink(sbi, nr_to_scan, NULL, &nr_scanned);
++	sc->nr_scanned = nr_scanned;
+ 
+ 	ret = percpu_counter_read_positive(&sbi->s_es_stats.es_stats_shk_cnt);
+ 	trace_ext4_es_shrink_scan_exit(sbi->s_sb, nr_shrunk, ret);
++
++	/*
++	 * Key SHRINK_STOP off nr_scanned (extents actually examined), not
++	 * nr_shrunk (extents actually freed): a batch that finds every
++	 * extent still referenced correctly ages them without freeing
++	 * any, and that is real progress nr_shrunk would miss.
++	 *
++	 * nr_scanned can come back 0 for more than a genuinely empty
++	 * sbi->s_es_list: es_stats_shk_cnt is a stale percpu count, an
++	 * inode can be momentarily skipped (precached, lock contended),
++	 * or durably have nothing shrinkable (i_es_shk_nr == 0) without
++	 * es_reclaim_extents() ever touching nr_to_scan. Treat all of
++	 * these alike: not stopping doesn't help the transient cases
++	 * either, since do_shrink_slab()'s budget only decrements by
++	 * nr_scanned, so retrying forever at nr_scanned == 0 never
++	 * terminates.
++	 */
++	if (nr_scanned == 0)
++		return SHRINK_STOP;
++
+ 	return nr_shrunk;
+ }
+ 
+diff --git a/fs/ext4/fast_commit.c b/fs/ext4/fast_commit.c
+index 4f73f0ad6..6087b4f39 100644
+--- a/fs/ext4/fast_commit.c
++++ b/fs/ext4/fast_commit.c
+@@ -1561,12 +1561,12 @@ static int ext4_fc_replay_create(struct super_block *sb, struct ext4_fc_tl *tl,
+ 		dir = ext4_iget(sb, darg.parent_ino, EXT4_IGET_NORMAL);
+ 		if (IS_ERR(dir)) {
+ 			jbd_debug(1, "Dir %d not found.", darg.ino);
++			ret = PTR_ERR(dir);
+ 			goto out;
+ 		}
+ 		ret = ext4_init_new_dir(NULL, dir, inode);
+ 		iput(dir);
+ 		if (ret) {
+-			ret = 0;
+ 			goto out;
+ 		}
+ 	}
+@@ -1574,7 +1574,7 @@ static int ext4_fc_replay_create(struct super_block *sb, struct ext4_fc_tl *tl,
+ 	if (ret)
+ 		goto out;
+ 	set_nlink(inode, 1);
+-	ext4_mark_inode_dirty(NULL, inode);
++	ret = ext4_mark_inode_dirty(NULL, inode);
+ out:
+ 	if (inode)
+ 		iput(inode);
+@@ -1916,7 +1916,9 @@ void ext4_fc_replay_cleanup(struct super_block *sb)
+ 
+ 	sbi->s_mount_state &= ~EXT4_FC_REPLAY;
+ 	kfree(sbi->s_fc_replay_state.fc_regions);
++	sbi->s_fc_replay_state.fc_regions = NULL;
+ 	kfree(sbi->s_fc_replay_state.fc_modified_inodes);
++	sbi->s_fc_replay_state.fc_modified_inodes = NULL;
+ }
+ 
+ /*
+diff --git a/fs/ext4/indirect.c b/fs/ext4/indirect.c
+index 8684f3dec..9c9652173 100644
+--- a/fs/ext4/indirect.c
++++ b/fs/ext4/indirect.c
+@@ -618,7 +618,7 @@ int ext4_ind_map_blocks(handle_t *handle, struct inode *inode,
+ 		EXT4_ERROR_INODE(inode, "Can't allocate blocks for "
+ 				 "non-extent mapped inodes with bigalloc");
+ 		err = -EFSCORRUPTED;
+-		goto out;
++		goto cleanup;
+ 	}
+ 
+ 	/* Set up for the direct block allocation */
+diff --git a/fs/ext4/inline.c b/fs/ext4/inline.c
+index 5aff707b4..9149aa5bf 100644
+--- a/fs/ext4/inline.c
++++ b/fs/ext4/inline.c
+@@ -182,6 +182,8 @@ static int ext4_read_inline_data(struct inode *inode, void *buffer,
+ 	struct ext4_xattr_ibody_header *header;
+ 	int cp_len = 0;
+ 	struct ext4_inode *raw_inode;
++	void *end, *p;
++	u16 offset;
+ 
+ 	if (!len)
+ 		return 0;
+@@ -201,13 +203,21 @@ static int ext4_read_inline_data(struct inode *inode, void *buffer,
+ 		goto out;
+ 
+ 	header = IHDR(inode, raw_inode);
++	end = ITAIL(inode, raw_inode);
+ 	entry = (struct ext4_xattr_entry *)((void *)raw_inode +
+ 					    EXT4_I(inode)->i_inline_off);
+ 	len = min_t(unsigned int, len,
+ 		    (unsigned int)le32_to_cpu(entry->e_value_size));
+ 
+-	memcpy(buffer,
+-	       (void *)IFIRST(header) + le16_to_cpu(entry->e_value_offs), len);
++	offset = le16_to_cpu(entry->e_value_offs);
++	p = (void *)IFIRST(header) + offset;
++
++	if (unlikely(p + len > end)) {
++		EXT4_ERROR_INODE(inode, "corrupt inline xattr entry");
++		return -EFSCORRUPTED;
++	}
++
++	memcpy(buffer, p, len);
+ 	cp_len += len;
+ 
+ out:
+@@ -455,6 +465,12 @@ static int ext4_destroy_inline_data_nolock(handle_t *handle,
+ 	error = ext4_xattr_ibody_find(inode, &i, &is);
+ 	if (error)
+ 		goto out;
++	if (is.s.not_found) {
++		EXT4_ERROR_INODE(inode,
++				 "corrupted inline data without system.data xattr");
++		error = -EFSCORRUPTED;
++		goto out;
++	}
+ 
+ 	BUFFER_TRACE(is.iloc.bh, "get_write_access");
+ 	error = ext4_journal_get_write_access(handle, is.iloc.bh);
+diff --git a/fs/ext4/inode.c b/fs/ext4/inode.c
+index 3cba36230..a0a30566c 100644
+--- a/fs/ext4/inode.c
++++ b/fs/ext4/inode.c
+@@ -5028,10 +5028,9 @@ struct inode *__ext4_iget(struct super_block *sb, unsigned long ino,
+ 		goto bad_inode;
+ 	} else if (!ext4_has_inline_data(inode)) {
+ 		/* validate the block references in the inode */
+-		if (!(EXT4_SB(sb)->s_mount_state & EXT4_FC_REPLAY) &&
+-			(S_ISREG(inode->i_mode) || S_ISDIR(inode->i_mode) ||
+-			(S_ISLNK(inode->i_mode) &&
+-			!ext4_inode_is_fast_symlink(inode)))) {
++		if (S_ISREG(inode->i_mode) || S_ISDIR(inode->i_mode) ||
++		    (S_ISLNK(inode->i_mode) &&
++		     !ext4_inode_is_fast_symlink(inode))) {
+ 			if (ext4_test_inode_flag(inode, EXT4_INODE_EXTENTS))
+ 				ret = ext4_ext_check_inode(inode);
+ 			else
+@@ -5627,7 +5626,7 @@ int ext4_setattr(struct dentry *dentry, struct iattr *attr)
+ 		    attr->ia_size > EXT4_I(inode)->i_inline_size) {
+ 			error = ext4_convert_inline_data(inode);
+ 			if (error)
+-				goto err_out;
++				return error;
+ 		}
+ 
+ 		if (shrink) {
+diff --git a/fs/ext4/ioctl.c b/fs/ext4/ioctl.c
+index 335a02346..485123257 100644
+--- a/fs/ext4/ioctl.c
++++ b/fs/ext4/ioctl.c
+@@ -1015,10 +1015,10 @@ static long __ext4_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
+ 	}
+ 
+ 	case EXT4_IOC_GROUP_ADD: {
+-		struct ext4_new_group_data input;
++		struct ext4_new_group_input __user *uinput = (void __user *)arg;
++		struct ext4_new_group_data input = {};
+ 
+-		if (copy_from_user(&input, (struct ext4_new_group_input __user *)arg,
+-				sizeof(input)))
++		if (copy_from_user(&input, uinput, sizeof(*uinput)))
+ 			return -EFAULT;
+ 
+ 		return ext4_ioctl_group_add(filp, &input);
+diff --git a/fs/ext4/migrate.c b/fs/ext4/migrate.c
+index 59290356a..5d909d885 100644
+--- a/fs/ext4/migrate.c
++++ b/fs/ext4/migrate.c
+@@ -14,7 +14,7 @@
+  * represented by a single extent
+  */
+ struct migrate_struct {
+-	ext4_lblk_t first_block, last_block, curr_block;
++	u64 first_block, last_block, curr_block;
+ 	ext4_fsblk_t first_pblock, last_pblock;
+ };
+ 
+@@ -66,12 +66,17 @@ static int update_extent_range(handle_t *handle, struct inode *inode,
+ 			       ext4_fsblk_t pblock, struct migrate_struct *lb)
+ {
+ 	int retval;
++
++	if (lb->curr_block >= EXT_MAX_BLOCKS)
++		return -EOPNOTSUPP;
++
+ 	/*
+ 	 * See if we can add on to the existing range (if it exists)
+ 	 */
+ 	if (lb->first_pblock &&
+ 		(lb->last_pblock+1 == pblock) &&
+-		(lb->last_block+1 == lb->curr_block)) {
++		(lb->last_block+1 == lb->curr_block) &&
++		(lb->last_block - lb->first_block + 1 < EXT_INIT_MAX_LEN)) {
+ 		lb->last_pblock = pblock;
+ 		lb->last_block = lb->curr_block;
+ 		lb->curr_block++;
+@@ -411,7 +416,7 @@ int ext4_ext_migrate(struct inode *inode)
+ {
+ 	struct ext4_sb_info *sbi = EXT4_SB(inode->i_sb);
+ 	handle_t *handle;
+-	int retval = 0, i;
++	int retval = 0, err, i;
+ 	__le32 *i_data;
+ 	struct ext4_inode_info *ei;
+ 	struct inode *tmp_inode = NULL;
+@@ -551,7 +556,7 @@ int ext4_ext_migrate(struct inode *inode)
+ 		free_ext_block(handle, tmp_inode);
+ 	else {
+ 		retval = ext4_ext_swap_inode_data(handle, inode, tmp_inode);
+-		if (retval)
++		if (retval && !ext4_test_inode_flag(inode, EXT4_INODE_EXTENTS))
+ 			/*
+ 			 * if we fail to swap inode data free the extent
+ 			 * details of the tmp inode
+@@ -560,9 +565,12 @@ int ext4_ext_migrate(struct inode *inode)
+ 	}
+ 
+ 	/* We mark the tmp_inode dirty via ext4_ext_tree_init. */
+-	retval = ext4_journal_ensure_credits(handle, 1, 0);
+-	if (retval < 0)
++	err = ext4_journal_ensure_credits(handle, 1, 0);
++	if (err < 0) {
++		if (!retval)
++			retval = err;
+ 		goto out_stop;
++	}
+ 	/*
+ 	 * Mark the tmp_inode as of size zero
+ 	 */
+diff --git a/fs/ext4/page-io.c b/fs/ext4/page-io.c
+index 1a371eb44..8de77976b 100644
+--- a/fs/ext4/page-io.c
++++ b/fs/ext4/page-io.c
+@@ -192,6 +192,8 @@ static int ext4_end_io_end(ext4_io_end_t *io_end)
+ 			 "failed to convert unwritten extents to written "
+ 			 "extents -- potential data loss!  "
+ 			 "(inode %lu, error %d)", inode->i_ino, ret);
++		if (ret < 0)
++			mapping_set_error(inode->i_mapping, ret);
+ 	}
+ 	ext4_clear_io_unwritten_flag(io_end);
+ 	ext4_release_io_end(io_end);
+diff --git a/fs/ext4/super.c b/fs/ext4/super.c
+index 2a5d5cdc0..2c1919070 100644
+--- a/fs/ext4/super.c
++++ b/fs/ext4/super.c
+@@ -5854,6 +5854,7 @@ static int ext4_remount(struct super_block *sb, int *flags, char *data)
+ 	sb->s_flags = (sb->s_flags & ~vfs_flags) | (*flags & vfs_flags);
+ 
+ 	if (!parse_options(data, sb, NULL, &journal_ioprio, 1)) {
++	ext4_fc_replay_cleanup(sb);
+ 		err = -EINVAL;
+ 		goto restore_opts;
+ 	}
+diff --git a/fs/ext4/xattr.c b/fs/ext4/xattr.c
+index 03d256bf5..8ab6bbf51 100644
+--- a/fs/ext4/xattr.c
++++ b/fs/ext4/xattr.c
+@@ -1644,6 +1644,18 @@ static int ext4_xattr_set_entry(struct ext4_xattr_info *i,
+ 		}
+ 	}
+ 
++	if (!s->not_found && here->e_value_size && !here->e_value_inum) {
++		size_t offs = le16_to_cpu(here->e_value_offs);
++
++		if (offs < min_offs) {
++			EXT4_ERROR_INODE(inode,
++					 "corrupted xattr: value offset %zu < min_offs %zu",
++					 offs, min_offs);
++			ret = -EFSCORRUPTED;
++			goto out;
++		}
++	}
++
+ 	/*
+ 	 * Getting access to old and new ea inodes is subject to failures.
+ 	 * Finish that work before doing any modifications to the xattr data.
+diff --git a/fs/jbd2/journal.c b/fs/jbd2/journal.c
+index 64d8deebf..c2b23da2f 100644
+--- a/fs/jbd2/journal.c
++++ b/fs/jbd2/journal.c
+@@ -726,7 +726,8 @@ int jbd2_log_wait_commit(journal_t *journal, tid_t tid)
+  * it to complete. Returns 0 if a new fast commit was started. Returns -EALREADY
+  * if a fast commit is not needed, either because there's an already a commit
+  * going on or this tid has already been committed. Returns -EINVAL if no jbd2
+- * commit has yet been performed.
++ * commit has yet been performed, or none since the journal was last marked
++ * empty.
+  */
+ int jbd2_fc_begin_commit(journal_t *journal, tid_t tid)
+ {
+@@ -745,6 +746,16 @@ int jbd2_fc_begin_commit(journal_t *journal, tid_t tid)
+ 		return -EALREADY;
+ 	}
+ 
++	/*
++	 * The log was emptied and the superblock on disk says so, which makes
++	 * recovery skip the fast commit area as well. Only a full commit
++	 * records the log tail again.
++	 */
++	if (journal->j_flags & JBD2_FLUSHED) {
++		write_unlock(&journal->j_state_lock);
++		return -EINVAL;
++	}
++
+ 	if (journal->j_flags & JBD2_FULL_COMMIT_ONGOING ||
+ 	    (journal->j_flags & JBD2_FAST_COMMIT_ONGOING)) {
+ 		DEFINE_WAIT(wait);

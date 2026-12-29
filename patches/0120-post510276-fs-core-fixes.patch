@@ -1,0 +1,579 @@
+diff --git a/fs/crypto/keysetup.c b/fs/crypto/keysetup.c
+index a12feee13..74f96c9a6 100644
+--- a/fs/crypto/keysetup.c
++++ b/fs/crypto/keysetup.c
+@@ -597,6 +597,13 @@ fscrypt_setup_encryption_info(struct inode *inode,
+ 	if (res)
+ 		goto out;
+ 
++	/*
++	 * Preemptively initialize ->ci_master_key, even though we don't know
++	 * whether we'll win the race below yet, because if we do win the race
++	 * then other tasks can see it right away and need ->ci_master_key.
++	 */
++	crypt_info->ci_master_key = mk;
++
+ 	/*
+ 	 * For existing inodes, multiple tasks may race to set ->i_crypt_info.
+ 	 * So use cmpxchg_release().  This pairs with the smp_load_acquire() in
+@@ -609,7 +616,6 @@ fscrypt_setup_encryption_info(struct inode *inode,
+ 		 * Now link it into the master key's inode list.
+ 		 */
+ 		if (mk) {
+-			crypt_info->ci_master_key = mk;
+ 			refcount_inc(&mk->mk_active_refs);
+ 			spin_lock(&mk->mk_decrypted_inodes_lock);
+ 			list_add(&crypt_info->ci_master_key_link,
+@@ -617,6 +623,12 @@ fscrypt_setup_encryption_info(struct inode *inode,
+ 			spin_unlock(&mk->mk_decrypted_inodes_lock);
+ 		}
+ 		crypt_info = NULL;
++	} else {
++		/*
++		 * Lost the race, so we won't be taking an active reference to
++		 * the master key.  Clear ->ci_master_key accordingly.
++		 */
++		crypt_info->ci_master_key = NULL;
+ 	}
+ 	res = 0;
+ out:
+diff --git a/fs/eventpoll.c b/fs/eventpoll.c
+index ccb19c4ab..d534db67c 100644
+--- a/fs/eventpoll.c
++++ b/fs/eventpoll.c
+@@ -1989,9 +1989,15 @@ static int ep_poll(struct eventpoll *ep, struct epoll_event __user *events,
+ 		 * Always short-circuit for fatal signals to allow
+ 		 * threads to make a timely exit without the chance of
+ 		 * finding more events available and fetching
+-		 * repeatedly.
++		 * repeatedly. The wakeup that got us here may have been the
++		 * only one for the events on ->rdllist, so pass it on to the
++		 * next waiter, as ep_scan_ready_list() would have.
+ 		 */
+ 		res = -EINTR;
++		write_lock_irq(&ep->lock);
++		if (!list_empty(&ep->rdllist))
++			wake_up(&ep->wq);
++		write_unlock_irq(&ep->lock);
+ 	}
+ 	/*
+ 	 * Try to transfer events to user space. In case we get 0 events and
+diff --git a/fs/fs_context.c b/fs/fs_context.c
+index e6ef7e040..847feaa00 100644
+--- a/fs/fs_context.c
++++ b/fs/fs_context.c
+@@ -671,6 +671,7 @@ void vfs_clean_context(struct fs_context *fc)
+ 	fc->fs_private = NULL;
+ 	fc->s_fs_info = NULL;
+ 	fc->sb_flags = 0;
++	fc->sb_flags_mask = 0;
+ 	security_free_mnt_opts(&fc->security);
+ 	kfree(fc->source);
+ 	fc->source = NULL;
+diff --git a/fs/fuse/dir.c b/fs/fuse/dir.c
+index d12a5c528..ab7e57c2d 100644
+--- a/fs/fuse/dir.c
++++ b/fs/fuse/dir.c
+@@ -1462,10 +1462,6 @@ int fuse_reverse_inval_entry(struct fuse_conn *fc, u64 parent_nodeid,
+ 			err = -ENOENT;
+ 			goto badentry;
+ 		}
+-		if (d_mountpoint(entry)) {
+-			err = -EBUSY;
+-			goto badentry;
+-		}
+ 		if (d_is_dir(entry)) {
+ 			shrink_dcache_parent(entry);
+ 			if (!simple_empty(entry)) {
+diff --git a/fs/fuse/fuse_i.h b/fs/fuse/fuse_i.h
+index 4afdf50a8..17b2b0bef 100644
+--- a/fs/fuse/fuse_i.h
++++ b/fs/fuse/fuse_i.h
+@@ -1249,7 +1249,6 @@ int fuse_reverse_inval_inode(struct fuse_conn *fc, u64 nodeid,
+  *
+  * If the child_nodeid is non-zero and:
+  *    - matches the inode number for the dentry matching parent/name,
+- *    - is not a mount point
+  *    - is a file or oan empty directory
+  * then the dentry is unhashed (d_delete()).
+  */
+diff --git a/fs/fuse/readdir.c b/fs/fuse/readdir.c
+index cf5bec721..27716b299 100644
+--- a/fs/fuse/readdir.c
++++ b/fs/fuse/readdir.c
+@@ -194,6 +194,8 @@ static int fuse_direntplus_link(struct file *file,
+ 		return -EIO;
+ 	if (fuse_invalid_attr(&o->attr))
+ 		return -EIO;
++	if (memchr(name.name, '\0', name.len))
++		return -EIO;
+ 
+ 	fc = get_fuse_conn(dir);
+ 
+@@ -240,9 +242,13 @@ static int fuse_direntplus_link(struct file *file,
+ 		inode = fuse_iget(dir->i_sb, o->nodeid, o->generation,
+ 				  &o->attr, entry_attr_timeout(o),
+ 				  attr_version);
+-		if (!inode)
+-			inode = ERR_PTR(-ENOMEM);
++		if (!inode) {
++			d_lookup_done(dentry);
++			dput(dentry);
++			return -ENOMEM;
++		}
+ 
++		ihold(inode); /* d_splice_alias() eats a reference */
+ 		alias = d_splice_alias(inode, dentry);
+ 		d_lookup_done(dentry);
+ 		if (alias) {
+@@ -250,15 +256,15 @@ static int fuse_direntplus_link(struct file *file,
+ 			dentry = alias;
+ 		}
+ 		if (IS_ERR(dentry)) {
+-			if (!IS_ERR(inode)) {
+-				struct fuse_inode *fi = get_fuse_inode(inode);
++			struct fuse_inode *fi = get_fuse_inode(inode);
+ 
+-				spin_lock(&fi->lock);
+-				fi->nlookup--;
+-				spin_unlock(&fi->lock);
+-			}
++			spin_lock(&fi->lock);
++			fi->nlookup--;
++			spin_unlock(&fi->lock);
++			iput(inode);
+ 			return PTR_ERR(dentry);
+ 		}
++		iput(inode);
+ 	}
+ 	if (fc->readdirplus_auto)
+ 		set_bit(FUSE_I_INIT_RDPLUS, &get_fuse_inode(inode)->state);
+diff --git a/fs/fuse/virtio_fs.c b/fs/fuse/virtio_fs.c
+index 1dd230ddc..09d46648e 100644
+--- a/fs/fuse/virtio_fs.c
++++ b/fs/fuse/virtio_fs.c
+@@ -447,6 +447,8 @@ static int send_forget_request(struct virtio_fs_vq *fsvq,
+ 			kfree(forget);
+ 			if (in_flight)
+ 				dec_in_flight_req(fsvq);
++			/* Dropped.  Let the worker keep going. */
++			ret = 0;
+ 		}
+ 		goto out;
+ 	}
+diff --git a/fs/fuse/xattr.c b/fs/fuse/xattr.c
+index 3abdf0e2b..30c2f2d45 100644
+--- a/fs/fuse/xattr.c
++++ b/fs/fuse/xattr.c
+@@ -94,7 +94,7 @@ static int fuse_verify_xattr_list(char *list, size_t size)
+ 	while (size) {
+ 		size_t thislen = strnlen(list, size);
+ 
+-		if (!thislen || thislen == size)
++		if (!thislen || thislen == size || thislen > XATTR_NAME_MAX)
+ 			return -EIO;
+ 
+ 		size -= thislen + 1;
+diff --git a/fs/namei.c b/fs/namei.c
+index edb563c1e..e44c6991a 100644
+--- a/fs/namei.c
++++ b/fs/namei.c
+@@ -534,6 +534,11 @@ static void set_nameidata(struct nameidata *p, int dfd, struct filename *name)
+ 	p->name = name;
+ 	p->path.mnt = NULL;
+ 	p->path.dentry = NULL;
++	/*
++	 * path_init() resets this for every attempt but restore_nameidata()
++	 * copies it back to the outer lookup even if path_init() never ran,
++	 * e.g., when alloc_empty_file() fails in do_file_open().
++	 */
+ 	p->total_link_count = old ? old->total_link_count : 0;
+ 	p->saved = old;
+ 	current->nameidata = p;
+@@ -1777,6 +1782,33 @@ static const char *pick_link(struct nameidata *nd, struct path *link,
+ 	return NULL;
+ }
+ 
++/*
++ * Be careful in case the dentry is unlinked or renamed. Any mounts
++ * stacked on top of it are going away. We need to make sure that we
++ * don't reveal the underyling dentry during refwalk. In rcuwalk we
++ * catch this via d_seq and another lookup for the name. Give the same
++ * guarantee in refwalk.
++ */
++static bool unlink_may_reveal(struct nameidata *nd, int flags,
++			      struct path *path, struct dentry *dentry)
++{
++	/* ".." and LOOKUP_DOWN may land on an unhashed directory */
++	if (flags & WALK_NOFOLLOW)
++		return false;
++	if (nd->flags & LOOKUP_REVAL)
++		return false;
++	/* We crossed onto a mount and the name led us here while it still existed */
++	if (path->mnt != nd->path.mnt)
++		return false;
++	/* only a name on its way out is flagged */
++	if (likely(!cant_mount(dentry)))
++		return false;
++	if (!d_unlinked(dentry))
++		return false;
++	dput(no_free_ptr(path->dentry));
++	return true;
++}
++
+ /*
+  * Do we need to follow links? We _really_ want to be able
+  * to do this check without having to look at inode->i_op,
+@@ -1806,6 +1838,8 @@ static const char *step_into(struct nameidata *nd, int flags,
+ 		return NULL;
+ 	}
+ 	if (nd->flags & LOOKUP_RCU) {
++			if (unlikely(unlink_may_reveal(nd, flags, &path, dentry)))
++				return ERR_PTR(-ESTALE);
+ 		/* make sure that d_is_symlink above matches inode */
+ 		if (read_seqcount_retry(&path.dentry->d_seq, seq))
+ 			return ERR_PTR(-ECHILD);
+@@ -2318,6 +2352,12 @@ static const char *path_init(struct nameidata *nd, unsigned flags)
+ 	nd->flags = flags | LOOKUP_JUMPED;
+ 	nd->depth = 0;
+ 
++	/*
++	 * Restart the count for every attempt so that a retry after -ECHILD
++	 * or -ESTALE doesn't count the same links twice.
++	 */
++	nd->total_link_count = nd->saved ? nd->saved->total_link_count : 0;
++
+ 	nd->m_seq = __read_seqcount_begin(&mount_lock.seqcount);
+ 	nd->r_seq = __read_seqcount_begin(&rename_lock.seqcount);
+ 	smp_rmb();
+diff --git a/fs/overlayfs/namei.c b/fs/overlayfs/namei.c
+index c9cca65d7..21713c381 100644
+--- a/fs/overlayfs/namei.c
++++ b/fs/overlayfs/namei.c
+@@ -87,7 +87,8 @@ static int ovl_acceptable(void *ctx, struct dentry *dentry)
+  */
+ int ovl_check_fb_len(struct ovl_fb *fb, int fb_len)
+ {
+-	if (fb_len < sizeof(struct ovl_fb) || fb_len < fb->len)
++	if (fb_len < sizeof(struct ovl_fb) || fb_len < fb->len ||
++	    fb->len < sizeof(struct ovl_fb))
+ 		return -EINVAL;
+ 
+ 	if (fb->magic != OVL_FH_MAGIC)
+@@ -814,8 +815,10 @@ static int ovl_fix_origin(struct ovl_fs *ofs, struct dentry *dentry,
+ 		return err;
+ 
+ 	err = ovl_set_origin(dentry, lower, upper);
+-	if (!err)
+-		err = ovl_set_impure(dentry->d_parent, upper->d_parent);
++	if (!err) {
++		/* upper->d_parent is not stable, use the overlay parent */
++		err = ovl_set_impure_dir(dentry->d_parent);
++	}
+ 
+ 	ovl_drop_write(dentry);
+ 	return err;
+diff --git a/fs/overlayfs/overlayfs.h b/fs/overlayfs/overlayfs.h
+index 736470d63..b261a3945 100644
+--- a/fs/overlayfs/overlayfs.h
++++ b/fs/overlayfs/overlayfs.h
+@@ -313,6 +313,12 @@ int ovl_check_setxattr(struct dentry *dentry, struct dentry *upperdentry,
+ 		       enum ovl_xattr ox, const void *value, size_t size,
+ 		       int xerr);
+ int ovl_set_impure(struct dentry *dentry, struct dentry *upperdentry);
++
++static inline int ovl_set_impure_dir(struct dentry *dentry)
++{
++	return ovl_set_impure(dentry, ovl_dentry_upper(dentry));
++}
++
+ bool ovl_inuse_trylock(struct dentry *dentry);
+ void ovl_inuse_unlock(struct dentry *dentry);
+ bool ovl_is_inuse(struct dentry *dentry);
+diff --git a/fs/proc/generic.c b/fs/proc/generic.c
+index f4fe4c080..ae0f8fb41 100644
+--- a/fs/proc/generic.c
++++ b/fs/proc/generic.c
+@@ -176,7 +176,7 @@ static int __xlate_proc_name(const char *name, struct proc_dir_entry **ret,
+ 			break;
+ 
+ 		de = pde_subdir_find(de, cp, next - cp);
+-		if (!de) {
++		if (!de || !S_ISDIR(de->mode)) {
+ 			WARN(1, "name '%s'\n", name);
+ 			return -ENOENT;
+ 		}
+@@ -306,7 +306,7 @@ int proc_readdir_de(struct file *file, struct dir_context *ctx,
+ 	for (;;) {
+ 		if (!de) {
+ 			read_unlock(&proc_subdir_lock);
+-			return 0;
++			return 1;
+ 		}
+ 		if (!i)
+ 			break;
+@@ -335,13 +335,8 @@ int proc_readdir_de(struct file *file, struct dir_context *ctx,
+ 
+ int proc_readdir(struct file *file, struct dir_context *ctx)
+ {
+-	struct inode *inode = file_inode(file);
+-	struct proc_fs_info *fs_info = proc_sb_info(inode->i_sb);
+-
+-	if (fs_info->pidonly == PROC_PIDONLY_ON)
+-		return 1;
+-
+-	return proc_readdir_de(file, ctx, PDE(inode));
++	proc_readdir_de(file, ctx, PDE(file_inode(file)));
++	return 0;
+ }
+ 
+ /*
+diff --git a/fs/proc/inode.c b/fs/proc/inode.c
+index 269a14a50..cf989c990 100644
+--- a/fs/proc/inode.c
++++ b/fs/proc/inode.c
+@@ -491,6 +491,18 @@ proc_reg_get_unmapped_area(struct file *file, unsigned long orig_addr,
+ 	return rv;
+ }
+ 
++#ifndef CONFIG_MMU
++/*
++ * NOMMU never calls ->proc_mmap() for a regular file. It reads the file into
++ * a private copy instead, with nommu_region_sem held for writing, which
++ * reading /proc/maps takes as well. Don't map procfs files at all.
++ */
++static unsigned int proc_reg_mmap_capabilities(struct file *file)
++{
++	return 0;
++}
++#endif
++
+ static int proc_reg_open(struct inode *inode, struct file *file)
+ {
+ 	struct proc_fs_info *fs_info = proc_sb_info(inode->i_sb);
+@@ -589,6 +601,9 @@ static const struct file_operations proc_reg_file_ops = {
+ 	.unlocked_ioctl	= proc_reg_unlocked_ioctl,
+ 	.mmap		= proc_reg_mmap,
+ 	.get_unmapped_area = proc_reg_get_unmapped_area,
++#ifndef CONFIG_MMU
++	.mmap_capabilities = proc_reg_mmap_capabilities,
++#endif
+ 	.open		= proc_reg_open,
+ 	.release	= proc_reg_release,
+ };
+@@ -602,6 +617,9 @@ static const struct file_operations proc_iter_file_ops = {
+ 	.unlocked_ioctl	= proc_reg_unlocked_ioctl,
+ 	.mmap		= proc_reg_mmap,
+ 	.get_unmapped_area = proc_reg_get_unmapped_area,
++#ifndef CONFIG_MMU
++	.mmap_capabilities = proc_reg_mmap_capabilities,
++#endif
+ 	.open		= proc_reg_open,
+ 	.release	= proc_reg_release,
+ };
+@@ -616,6 +634,9 @@ static const struct file_operations proc_reg_file_ops_compat = {
+ 	.compat_ioctl	= proc_reg_compat_ioctl,
+ 	.mmap		= proc_reg_mmap,
+ 	.get_unmapped_area = proc_reg_get_unmapped_area,
++#ifndef CONFIG_MMU
++	.mmap_capabilities = proc_reg_mmap_capabilities,
++#endif
+ 	.open		= proc_reg_open,
+ 	.release	= proc_reg_release,
+ };
+@@ -630,24 +651,27 @@ static const struct file_operations proc_iter_file_ops_compat = {
+ 	.compat_ioctl	= proc_reg_compat_ioctl,
+ 	.mmap		= proc_reg_mmap,
+ 	.get_unmapped_area = proc_reg_get_unmapped_area,
++#ifndef CONFIG_MMU
++	.mmap_capabilities = proc_reg_mmap_capabilities,
++#endif
+ 	.open		= proc_reg_open,
+ 	.release	= proc_reg_release,
+ };
+ #endif
+ 
+-static void proc_put_link(void *p)
+-{
+-	unuse_pde(p);
+-}
+-
+ static const char *proc_get_link(struct dentry *dentry,
+ 				 struct inode *inode,
+ 				 struct delayed_call *done)
+ {
+ 	struct proc_dir_entry *pde = PDE(inode);
+-	if (!use_pde(pde))
++
++	/*
++	 * No pin. The link lives with the entry, which the inode holds, and a
++	 * reader could fault while vfs_readlink() copies it out. Just don't
++	 * follow a removed one.
++	 */
++	if (unlikely(atomic_read(&pde->in_use) < 0))
+ 		return ERR_PTR(-EINVAL);
+-	set_delayed_call(done, proc_put_link, pde);
+ 	return pde->data;
+ }
+ 
+diff --git a/fs/proc/namespaces.c b/fs/proc/namespaces.c
+index 9f4bb90a5..b731aeae9 100644
+--- a/fs/proc/namespaces.c
++++ b/fs/proc/namespaces.c
+@@ -92,12 +92,11 @@ static int proc_ns_readlink(struct dentry *dentry, char __user *buffer, int bufl
+ 		goto out_put_task;
+ 
+ 	res = -EACCES;
+-	if (ptrace_may_access(task, PTRACE_MODE_READ_FSCREDS)) {
++	if (ptrace_may_access(task, PTRACE_MODE_READ_FSCREDS))
+ 		res = ns_get_name(name, sizeof(name), task, ns_ops);
+-		if (res >= 0)
+-			res = readlink_copy(buffer, buflen, name);
+-	}
+ 	up_read(&task->signal->exec_update_lock);
++	if (res >= 0)
++		res = readlink_copy(buffer, buflen, name);
+ out_put_task:
+ 	put_task_struct(task);
+ 	return res;
+diff --git a/fs/proc/proc_net.c b/fs/proc/proc_net.c
+index 7c59935f1..841648fcc 100644
+--- a/fs/proc/proc_net.c
++++ b/fs/proc/proc_net.c
+@@ -321,7 +321,8 @@ static int proc_tgid_net_readdir(struct file *file, struct dir_context *ctx)
+ 	ret = -EINVAL;
+ 	net = get_proc_task_net(file_inode(file));
+ 	if (net != NULL) {
+-		ret = proc_readdir_de(file, ctx, net->proc_net);
++		proc_readdir_de(file, ctx, net->proc_net);
++		ret = 0;
+ 		put_net(net);
+ 	}
+ 	return ret;
+diff --git a/fs/proc/root.c b/fs/proc/root.c
+index 5e444d4f9..509630d92 100644
+--- a/fs/proc/root.c
++++ b/fs/proc/root.c
+@@ -326,10 +326,12 @@ static struct dentry *proc_root_lookup(struct inode * dir, struct dentry * dentr
+ 
+ static int proc_root_readdir(struct file *file, struct dir_context *ctx)
+ {
++	struct inode *inode = file_inode(file);
++
+ 	if (ctx->pos < FIRST_PROCESS_ENTRY) {
+-		int error = proc_readdir(file, ctx);
+-		if (unlikely(error <= 0))
+-			return error;
++		if (proc_sb_info(inode->i_sb)->pidonly != PROC_PIDONLY_ON &&
++		    !proc_readdir_de(file, ctx, PDE(inode)))
++			return 0;
+ 		ctx->pos = FIRST_PROCESS_ENTRY;
+ 	}
+ 
+diff --git a/fs/proc/vmcore.c b/fs/proc/vmcore.c
+index 7a757d387..ce9d126ee 100644
+--- a/fs/proc/vmcore.c
++++ b/fs/proc/vmcore.c
+@@ -1574,6 +1574,11 @@ fs_initcall(vmcore_init);
+ /* Cleanup function for vmcore module. */
+ void vmcore_cleanup(void)
+ {
++	/* Not vmcore_mutex, removing /proc/vmcore calls release_vmcore(). */
++	static DEFINE_MUTEX(vmcore_cleanup_mutex);
++
++	/* Two writers of fadump's release_mem can get here at once. */
++	guard(mutex)(&vmcore_cleanup_mutex);
+ 	if (proc_vmcore) {
+ 		proc_remove(proc_vmcore);
+ 		proc_vmcore = NULL;
+diff --git a/fs/read_write.c b/fs/read_write.c
+index 60f080103..984645c95 100644
+--- a/fs/read_write.c
++++ b/fs/read_write.c
+@@ -1630,14 +1630,15 @@ int generic_write_check_limits(struct file *file, loff_t pos, loff_t *count)
+ {
+ 	struct inode *inode = file->f_mapping->host;
+ 	loff_t max_size = inode->i_sb->s_maxbytes;
+-	loff_t limit = rlimit(RLIMIT_FSIZE);
++	u64 limit = rlimit(RLIMIT_FSIZE);
+ 
+-	if (limit != RLIM_INFINITY) {
+-		if (pos >= limit) {
++	/* No file position reaches a limit above LLONG_MAX. */
++	if (limit != RLIM_INFINITY && limit <= LLONG_MAX) {
++		if (pos >= (loff_t)limit) {
+ 			send_sig(SIGXFSZ, current, 0);
+ 			return -EFBIG;
+ 		}
+-		*count = min(*count, limit - pos);
++		*count = min(*count, (loff_t)limit - pos);
+ 	}
+ 
+ 	if (!(file->f_flags & O_LARGEFILE))
+diff --git a/fs/super.c b/fs/super.c
+index 9b86e9a9a..1cbd2b72a 100644
+--- a/fs/super.c
++++ b/fs/super.c
+@@ -927,6 +927,14 @@ int reconfigure_super(struct fs_context *fc)
+ 	if (sb->s_writers.frozen != SB_UNFROZEN)
+ 		return -EBUSY;
+ 
++	/*
++	 * Filesystems take fc->sb_flags & SB_RDONLY as the read-only state the
++	 * superblock ends up in. If that isn't being changed, e.g., fspick()
++	 * without "ro" or "rw", it's the current one.
++	 */
++	if (!(fc->sb_flags_mask & SB_RDONLY))
++		fc->sb_flags = (fc->sb_flags & ~SB_RDONLY) | (sb->s_flags & SB_RDONLY);
++
+ 	retval = security_sb_remount(sb, fc->security);
+ 	if (retval)
+ 		return retval;
+@@ -1012,20 +1020,24 @@ int reconfigure_super(struct fs_context *fc)
+ 
+ static void do_emergency_remount_callback(struct super_block *sb)
+ {
++	struct fs_context *fc = NULL;
++
+ 	down_write(&sb->s_umount);
+ 	if (sb->s_root && sb->s_bdev && (sb->s_flags & SB_BORN) &&
+ 	    !sb_rdonly(sb)) {
+-		struct fs_context *fc;
+-
+ 		fc = fs_context_for_reconfigure(sb->s_root,
+ 					SB_RDONLY | SB_FORCE, SB_RDONLY);
+-		if (!IS_ERR(fc)) {
+-			if (parse_monolithic_mount_data(fc, NULL) == 0)
+-				(void)reconfigure_super(fc);
+-			put_fs_context(fc);
+-		}
++		if (!IS_ERR(fc) && parse_monolithic_mount_data(fc, NULL) == 0)
++			(void)reconfigure_super(fc);
+ 	}
+ 	up_write(&sb->s_umount);
++
++	/*
++	 * Our active reference may be the last one by now, so only drop it
++	 * after s_umount has been released.
++	 */
++	if (!IS_ERR_OR_NULL(fc))
++		put_fs_context(fc);
+ }
+ 
+ static void do_emergency_remount(struct work_struct *work)
+diff --git a/include/linux/fs.h b/include/linux/fs.h
+index c66ca89db..d4bdeccfd 100644
+--- a/include/linux/fs.h
++++ b/include/linux/fs.h
+@@ -2991,6 +2991,11 @@ static inline void file_end_write(struct file *file)
+ 	__sb_end_write(file_inode(file)->i_sb, SB_FREEZE_WRITE);
+ }
+ 
++DEFINE_GUARD(file_write,
++	     struct file *,
++	     file_start_write(_T),
++	     file_end_write(_T))
++
+ /*
+  * get_write_access() gets write permission for a file.
+  * put_write_access() releases this write permission.
