@@ -55,10 +55,11 @@ index a187e2e01..01b072059 100644
  	ANDROID_KABI_RESERVE(4);
 diff --git a/include/linux/sched/bore.h b/include/linux/sched/bore.h
 new file mode 100644
-index 000000000..084d7314f
+index 000000000..9f5f596e9
 --- /dev/null
 +++ b/include/linux/sched/bore.h
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,53 @@
++/* SPDX-License-Identifier: GPL-2.0 */
 +#ifndef _KERNEL_SCHED_BORE_H
 +#define _KERNEL_SCHED_BORE_H
 +
@@ -163,7 +164,7 @@ index 0881a4e56..969efe977 100644
  	}
  	list_del_rcu(&p->thread_group);
 diff --git a/kernel/fork.c b/kernel/fork.c
-index f98068d63..23dc44fd3 100644
+index f98068d63..bb4d7a89e 100644
 --- a/kernel/fork.c
 +++ b/kernel/fork.c
 @@ -104,6 +104,10 @@
@@ -188,20 +189,22 @@ index f98068d63..23dc44fd3 100644
  #endif
  	cpufreq_task_times_exit(tsk);
  	scs_release(tsk);
-@@ -985,6 +993,12 @@ static struct task_struct *dup_task_struct(struct task_struct *orig, int node)
+@@ -985,6 +993,14 @@ static struct task_struct *dup_task_struct(struct task_struct *orig, int node)
  	android_init_vendor_data(tsk, 1);
  	android_init_oem_data(tsk, 1);
  
 +#ifdef CONFIG_SCHED_BORE
++	/*
++	 * A failed allocation does not fail fork: BORE stays disabled for this
++	 * task and every accessor handles a NULL context.
++	 */
 +	tsk->se.bore_ctx = kzalloc(sizeof(struct bore_ctx), GFP_KERNEL);
-+	if (!tsk->se.bore_ctx)
-+		goto free_stack;
 +#endif
 +
  	trace_android_vh_dup_task_struct(tsk, orig);
  	return tsk;
  
-@@ -2374,6 +2388,11 @@ static __latent_entropy struct task_struct *copy_process(
+@@ -2374,6 +2390,11 @@ static __latent_entropy struct task_struct *copy_process(
  	p->start_time = ktime_get_ns();
  	p->start_boottime = ktime_get_boottime_ns();
  
@@ -213,7 +216,7 @@ index f98068d63..23dc44fd3 100644
  	/*
  	 * Make it visible to the rest of the system, but dont wake it up yet.
  	 * Need tasklist lock for parent etc handling!
-@@ -2443,7 +2462,11 @@ static __latent_entropy struct task_struct *copy_process(
+@@ -2443,7 +2464,11 @@ static __latent_entropy struct task_struct *copy_process(
  			 */
  			p->signal->has_child_subreaper = p->real_parent->signal->has_child_subreaper ||
  							 p->real_parent->signal->is_child_subreaper;
@@ -239,10 +242,11 @@ index 5fc9c9b70..c694a2cfb 100644
  obj-$(CONFIG_CGROUP_CPUACCT) += cpuacct.o
 diff --git a/kernel/sched/bore.c b/kernel/sched/bore.c
 new file mode 100644
-index 000000000..b6484a8dc
+index 000000000..e53fa0b59
 --- /dev/null
 +++ b/kernel/sched/bore.c
-@@ -0,0 +1,406 @@
+@@ -0,0 +1,407 @@
++/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + *  Burst-Oriented Response Enhancer (BORE) CPU Scheduler
 + *  Copyright (C) 2021-2025 Masahito Suzuki <firelzrd@gmail.com>
