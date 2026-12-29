@@ -5,31 +5,25 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
 
 ## Adopted additions (zero-kABI / low-risk)
 
-1. **nftables** — `CONFIG_NF_TABLES=y` plus `NFT_CT`, `NFT_NAT`, `NFT_MASQ`,
-   `NFT_REDIR`, `NFT_COMPAT` (and the IPv4/IPv6/inet family prerequisites) in
-   `net.fragment`. Enables `nft` and `iptables-nft` inside containers. No core
-   struct changes; verify with the build's strict KMI symbol/CRC gate.
-   *Real use:* modern distros in containers default to iptables-nft/nft
-   (Ubuntu 22.04+, Debian 12, Arch); without it `iptables`/`ufw` fail.
-2. **`vm.max_map_count` default bump to 1048576** — for Wine/Proton/Winlator.
+1. **`vm.max_map_count` default bump to 1048576** — for Wine/Proton/Winlator.
    Landed as patch `0160-max-map-count-default.patch` (adds
    `CONFIG_MAX_MAP_COUNT_DEFAULT`, default 65530, used by
    `DEFAULT_MAX_MAP_COUNT` in `include/linux/mm.h`) with
    `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` in `features.fragment`.
    *Real use:* Wine/Proton games and Winlator hit the 65530 VMA limit;
    gaming distros ship 1M.
-3. **ADIOS 4.0.0-rc1 I/O scheduler** — `patches/0170-adios-iosched.patch`
+2. **ADIOS 4.0.0-rc1 I/O scheduler** — `patches/0170-adios-iosched.patch`
    (rebased from the firelzrd/adios 5.10 port) + `CONFIG_MQ_IOSCHED_ADIOS=y`.
    Built in but not the default scheduler (`MQ_IOSCHED_DEFAULT_ADIOS` off);
    opt-in per device via `/sys/block/<dev>/queue/scheduler`. Self-contained
    in `block/adios.c`, no exported layout changes. Test against
    `mq-deadline`/`bfq` before making it default.
-4. **Binder descriptor bitmap** — `patches/0180-binder-dbitmap.patch`
+3. **Binder descriptor bitmap** — `patches/0180-binder-dbitmap.patch`
    (upstream `15d9da3f818c`, 5.10 adaptation via Steambot12/Templar and
    OneFeiFan). O(n) refs_by_desc scan replaced by a dbitmap stored in
    `binder_proc_ext`, keeping `binder_proc` KMI layout unchanged. No config
    change. Needs build/KMI gate and IPC benchmark on device.
-5. **Container security fixes** — `patches/0190-container-security-fixes.patch`
+4. **Container security fixes** — `patches/0190-container-security-fixes.patch`
    (OneFeiFan 5.10 series): overlayfs cross-sb copy permission check
    (CVE-2026-68448), cpuset v2-mode race (CVE-2026-98972), nfnetlink_log /
    nf_log_* pre_exit teardown race (CVE-2026-93288). The dcache
@@ -52,6 +46,14 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
 
 ### Excluded
 
+- **nftables (`CONFIG_NF_TABLES`)** — enabling it adds `struct netns_nftables nft`
+  to `struct net` (`include/net/net_namespace.h`, guarded by
+  `CONFIG_NF_TABLES || CONFIG_NF_TABLES_MODULE`), which changes the CRC of 760
+  exported symbols. Proven by comparing the 11e380d CI artifact
+  (`vmlinux.symvers`) against `android/abi_gki_aarch64.xml`: 760 CRC mismatches
+  vs 7298/7298 in the v2.1.0 artifact, and stock vendor modules fail to load
+  (`resmon_sys: disagrees about version of symbol ...`). Cannot be enabled
+  without a KMI/layout hack; keep using the existing xtables/UFW config.
 - **`CGROUP_PIDS`** — `CONFIG_CGROUP_PIDS` adds `SUBSYS(pids)` in
   `include/linux/cgroup_subsys.h`, changing `CGROUP_SUBSYS_COUNT` and therefore
   the fixed `subsys[]` / `e_cset_node[]` arrays in `struct cgroup` and
