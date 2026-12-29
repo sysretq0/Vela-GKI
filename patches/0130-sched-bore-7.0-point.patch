@@ -245,7 +245,7 @@ new file mode 100644
 index 000000000..e53fa0b59
 --- /dev/null
 +++ b/kernel/sched/bore.c
-@@ -0,0 +1,407 @@
+@@ -0,0 +1,412 @@
 +/* SPDX-License-Identifier: GPL-2.0 */
 +/*
 + *  Burst-Oriented Response Enhancer (BORE) CPU Scheduler
@@ -394,11 +394,16 @@ index 000000000..e53fa0b59
 +	list_for_each_entry_rcu(t, &(p)->children, sibling)
 +#endif
 +
-+static inline u32 count_children_upto2(struct task_struct *p) {
-+	struct list_head *head = &p->children;
-+	struct list_head *first = READ_ONCE(head->next);
-+	struct list_head *second = READ_ONCE(first->next);
-+	return (first != head) + (second != head);
++static inline u32 count_children_upto2(struct task_struct *p)
++{
++	struct task_struct *child;
++	u32 count = 0;
++
++	list_for_each_entry_rcu(child, &p->children, sibling) {
++		if (++count >= 2)
++			break;
++	}
++	return count;
 +}
 +
 +static inline bool burst_cache_expired(struct bore_bc *bc, u64 now) {
