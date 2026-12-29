@@ -12,8 +12,11 @@ touching vendor modules or the vendor_boot image.
 
 The latest build (2026-12-29) including the filesystem backports, BORE 7.0.0,
 `futex_waitv`, POSIX message queues, single-slot SYSVIPC and the Droidspaces
-configuration boots successfully to the home screen on device. Feature-specific
-soak/functional checks remain listed in `docs/TESTING.md`.
+configuration boots successfully to the home screen on device. Device-tested
+results: BBRv3 worked great, Droidspaces worked, Android 17 QPR2 BPF
+compatibility worked, MGLRU worked well, and the clk global lookup made boot
+noticeably faster. BORE 7.0.0 tested poorly (higher heat) and is now compiled
+in but disabled by default. See `docs/TESTING.md` for the remaining matrix.
 
 ## Features
 
@@ -27,7 +30,7 @@ soak/functional checks remain listed in `docs/TESTING.md`.
 - NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
 - Post-5.10.276 filesystem correctness/security backports (ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt)
-- BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; enabled by default, `kernel.sched_bore=0` disables; see `docs/BORE.md`)
+- BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; compiled in but disabled by default after device testing showed higher heat; `echo 1 > /proc/sys/kernel/sched_bore` enables it; see `docs/BORE.md`)
 - `futex_waitv()` syscall (449) for Wine/Proton/Box64 multi-futex waits
 - POSIX message queues, System V IPC and IPC namespaces, enabled using one `user_struct` KABI slot and one `task_struct` KABI slot
 - Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)

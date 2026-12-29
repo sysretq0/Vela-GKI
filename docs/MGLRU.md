@@ -56,3 +56,8 @@ android12-5.10, and real-device testing with zram/swap and memcg activity.
 
 If MGLRU causes reclaim or cgroup problems, disable it at runtime with
 `echo 0 > /sys/kernel/mm/lru_gen/enabled` and report a dmesg trace.
+
+## Device status
+
+Tested on device (2026-12-29): MGLRU worked well with this older v14 backport;
+the known limitations above still apply.

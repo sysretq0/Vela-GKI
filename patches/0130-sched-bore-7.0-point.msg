@@ -16,3 +16,7 @@ so the vendor ABI stays intact. Runtime toggle: kernel.sched_bore=0.
 Allocation failure in dup_task_struct() leaves the context NULL and simply
 disables BORE for that task instead of failing fork; all accessors and
 teardown paths are NULL-safe.
+
+Default is off (sched_bore=0, static key false) after on-device testing
+showed overheating/regression; opt in at runtime with
+`echo 1 > /proc/sys/kernel/sched_bore`.

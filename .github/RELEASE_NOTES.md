@@ -10,10 +10,10 @@ partitions stay untouched.
 
 ## Highlights
 
-- **BORE 7.0.0 scheduler** - burst-oriented CFS backport for better
-  responsiveness under background CPU load. Enabled by default; disable
-  live with `echo 0 > /proc/sys/kernel/sched_bore`. See `docs/BORE.md` for
-  tuning and test instructions.
+- **BORE 7.0.0 scheduler (optional, off by default)** - burst-oriented CFS
+  backport compiled in but disabled by default after on-device testing showed
+  higher heat. Enable for experiments with `echo 1 > /proc/sys/kernel/sched_bore`;
+  see `docs/BORE.md`.
 - **Filesystem correctness/security fixes** - post-5.10.276 backports for
   ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt and jbd2, including
   bounds and UAF fixes and f2fs compression/CP fixes.
@@ -51,8 +51,11 @@ partitions stay untouched.
   ABI layout changes; stock GKI module loading and AVB/dm-verity remain
   unchanged. Non-listed new exports are trimmed by the strict KMI build.
 
-Latest build booted successfully on device; feature-specific soak and
-functional checks remain in `docs/TESTING.md`.
+Latest build booted successfully on device. Device-tested results: BBRv3
+worked great, Droidspaces worked, Android 17 QPR2 BPF compatibility worked,
+MGLRU worked well, and the clk lookup made boot noticeably faster; BORE
+showed higher heat and is off by default. Feature-specific soak and functional
+checks remain in `docs/TESTING.md`.
 
 ## Install
 
@@ -66,8 +69,8 @@ functional checks remain in `docs/TESTING.md`.
 - `uname -r` reports `@KREL@`.
 - `/sdcard` read/write works, and display, touch, Wi-Fi and vendor modules
   behave normally.
-- `cat /proc/sys/kernel/sched_bore` reports `1`; toggling it with
-  `echo 0`/`echo 1` works. With a `sched_debug` build,
+- `cat /proc/sys/kernel/sched_bore` reports `0` (default off); opt in with
+  `echo 1` if experimenting. With a `sched_debug` build,
   `/proc/sched_debug` shows `se.burst_time` fields.
 - `cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`.
 - `ls -l /dev/ntsync` shows the NTSync device.
