@@ -1,0 +1,87 @@
+# Backport roadmap
+
+Target: `android12-5.10-lts`, 5.10.276, KMI generation 9. Everything here
+assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
+
+## Adopted additions (zero-kABI / low-risk)
+
+1. **nftables** — `CONFIG_NF_TABLES=y` plus `NFT_CT`, `NFT_NAT`, `NFT_MASQ`,
+   `NFT_REDIR`, `NFT_COMPAT` (and the IPv4/IPv6/inet family prerequisites) in
+   `net.fragment`. Enables `nft` and `iptables-nft` inside containers. No core
+   struct changes; verify with the build's strict KMI symbol/CRC gate.
+   *Real use:* modern distros in containers default to iptables-nft/nft
+   (Ubuntu 22.04+, Debian 12, Arch); without it `iptables`/`ufw` fail.
+2. **`vm.max_map_count` default bump to 1048576** — for Wine/Proton/Winlator.
+   Landed as patch `0160-max-map-count-default.patch` (adds
+   `CONFIG_MAX_MAP_COUNT_DEFAULT`, default 65530, used by
+   `DEFAULT_MAX_MAP_COUNT` in `include/linux/mm.h`) with
+   `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` in `features.fragment`.
+   *Real use:* Wine/Proton games and Winlator hit the 65530 VMA limit;
+   gaming distros ship 1M.
+
+### Deferred / conditional
+
+- `epoll_pwait2` (syscall 441) — no known userspace consumer in the Android
+  or Wine/Proton stack; do not port unless something actually returns
+  `ENOSYS`.
+- `futex_wake` / `futex_requeue` (syscalls 454/455) — add only if
+  Wine/Proton/glibc workloads hit `ENOSYS` alongside `futex_waitv`.
+- `process_mrelease` (syscall 448) — may be probed by newer AOSP `lmkd`;
+  retain only if a benchmark shows a measurable win over Android
+  LMKD/memcg reclaim.
+- `cgroup.kill`, `mount_setattr`, `statmount`/`listmount`, `MADV_COLLAPSE` —
+  deferred unless a container runtime failure requires them; all have
+  fallbacks in systemd/Droidspaces on 5.10.
+
+### Excluded
+
+- **`CGROUP_PIDS`** — `CONFIG_CGROUP_PIDS` adds `SUBSYS(pids)` in
+  `include/linux/cgroup_subsys.h`, changing `CGROUP_SUBSYS_COUNT` and therefore
+  the fixed `subsys[]` / `e_cset_node[]` arrays in `struct cgroup` and
+  `struct css_set`. Those structs have no kABI reserves, so no padding trick
+  covers it. `--pids-limit` stays unavailable.
+- **`CFS_BANDWIDTH`** — adds fields to `cfs_rq` (~56 B; only a 16 B vendor data
+  array) and `task_group`/`cfs_bandwidth` (~100 B; only 4 × 64-bit kABI
+  reserves). Technically possible with out-of-line state pointed to from the
+  reserve slots, but it needs a high-churn rewrite of bandwidth field accesses
+  across `kernel/sched/fair.c`; not worth the regression risk for `--cpus`.
+
+## Android kABI reserve inventory (5.10.276, KMI gen 9)
+
+Upstream 5.10 is EOL, so the remaining `ANDROID_KABI_RESERVE` slots are treated
+as an explicit allocation budget for out-of-tree backports.
+
+| Struct | Total | Allocated | Free | Notes |
+|---|---|---|---|---|
+| `task_struct` | 8 slots | **1, 2** (stock: `pf_io_worker`, `user_dumpable`), **6** (`0150` SYSVIPC pointer) | **3, 4, 5, 7, 8** | Prime budget for per-task pointers; use `ANDROID_KABI_USE()`. |
+| `sched_entity` | 4 slots | **1** (BORE, `0130`) | **2, 3, 4** | Scheduler backports only. |
+| `sched_rt_entity` | 4 slots | none | **1, 2, 3, 4** | RT scheduling backports. |
+| `mm_struct` | 1 slot | **1** (MGLRU, `0028`) | **none** | Exhausted; attach new mm state to an existing pointer or `task_struct`. |
+| `user_struct` | 2 slots | **1** (`0145` POSIX_MQUEUE) | **2** | One 64-bit slot left. |
+| `inode` | 2 slots | none | **1, 2** | Filesystem/VFS backports. |
+| `file` | 2 slots | none | **1, 2** | fd/VFS backports. |
+| `super_block` | 4 slots | none | **1, 2, 3, 4** | Mount/fs backports. |
+| `address_space` | 4 slots | none | **1, 2, 3, 4** | Page-cache/MM backports. |
+| `vm_area_struct` | 4 slots | none | **1, 2, 3, 4** | VMA/mmap backports. |
+| `task_group` | 4 slots | none | **1–4** | Only 32 B; not enough inline for `cfs_bandwidth`. |
+| `rq` | 4 slots | none | **1–4** | Scheduler backports. |
+| `root_domain` | 4 slots | none | **1–4** | Scheduler backports. |
+| `cfs_rq` | 16 B vendor data | none | **16 B** | Not enough inline for `CFS_BANDWIDTH` fields. |
+| `cgroup` / `css_set` | fixed subsys arrays | — | **none** | `CGROUP_SUBSYS_COUNT` is ABI-locked; no new controllers. |
+
+Slot counts above come from the pinned ACK headers
+(`include/linux/sched.h`, `include/linux/sched/user.h`,
+`kernel/sched/sched.h`, `include/linux/fs.h`, `include/linux/mm_types.h`).
+
+## Rules for claiming free kABI slots
+
+- **Use the macros, do not hand-mask.** `ANDROID_KABI_USE(n, type field)` and
+  `_ANDROID_KABI_REPLACE()` already collapse to the original reserved `u64`
+  under `__GENKSYMS__` (`include/linux/android_kabi.h`). Never open-code a
+  replacement field or wrap it in a manual `#ifndef __GENKSYMS__`; that is what
+  `0145` and `0150` do.
+- **One patch, one slot entry.** Every commit that claims a slot must update
+  the *Allocated* / *Free* columns in this file in the same commit, and must
+  keep the layout size identical so `pahole`/offset checks stay clean.
+- **Keep `#else` reserve intact.** When a feature is config-gated, keep
+  `ANDROID_KABI_RESERVE(n)` in the `#else` branch (see `0028`, `0145`, `0150`).
