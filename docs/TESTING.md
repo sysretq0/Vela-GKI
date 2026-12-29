@@ -130,5 +130,8 @@ areas.
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
-(`workflow_dispatch` / `v*` tag) is the compile + strict KMI gate, and device
-testing is still required before calling a build good.
+(`workflow_dispatch` / `v*` tag) runs `scripts/preflight.sh`, checks every
+required `.config` option, validates all 7298 `android/abi_gki_aarch64.xml`
+symbols against `Module.symvers` with CRC matching (`scripts/check-kmi.py`),
+checks the kernel release string, and packages a pinned AnyKernel3 with a
+SHA-256 checksum. Device testing is still required before calling a build good.
