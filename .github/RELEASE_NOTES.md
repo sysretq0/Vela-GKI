@@ -64,12 +64,14 @@ partitions stay untouched.
   pahole downloads, package/SHA-256 validation, and ccache retention limited
   to the 2 newest entries per branch.
 
-Last verified booting build: `v2.1.0`. Device-tested results: BBRv3 worked
+`v2.2.0` booted successfully on device. Device-tested results: BBRv3 worked
 great, Droidspaces worked, Android 17 QPR2 BPF compatibility worked, MGLRU
 worked well, and the clk lookup made boot noticeably faster; BORE showed higher
-heat and is off by default. The newer additions (max_map_count default, ADIOS,
-binder descriptor bitmap, container security fixes) await device validation;
-see `docs/TESTING.md`. nftables is intentionally not enabled because
+heat and is off by default. ADIOS 4.0.0-rc1 was tested on device (`sdc` switched
+to `adios`, `adios_version` reports `4.0.0-rc1`) and remains opt-in with the
+stock scheduler as default. The max_map_count default, binder descriptor bitmap
+and container security fixes are included; remaining feature-specific checks
+are in `docs/TESTING.md`. nftables is intentionally not enabled because
 `CONFIG_NF_TABLES` changes `struct net` layout and causes 760 KMI CRC
 mismatches.
 
