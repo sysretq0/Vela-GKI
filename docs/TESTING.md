@@ -120,6 +120,9 @@ areas.
   to the same file to switch, benchmark mixed I/O (large copy + app launch)
   against the previous scheduler, and confirm `cat .../queue/iosched/adios_version`
   reports `4.0.0-rc1`; switch back or reboot to restore the default.
+- Binder descriptor bitmap (patch 0180): app launches, SurfaceFlinger/input and
+  binder-heavy workloads run normally; `dmesg | grep -i binder` has no ref/desc
+  warnings or new failures, and the stock vendor modules still load (KMI gate).
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build

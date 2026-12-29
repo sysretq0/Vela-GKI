@@ -24,6 +24,11 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
    opt-in per device via `/sys/block/<dev>/queue/scheduler`. Self-contained
    in `block/adios.c`, no exported layout changes. Test against
    `mq-deadline`/`bfq` before making it default.
+4. **Binder descriptor bitmap** — `patches/0180-binder-dbitmap.patch`
+   (upstream `15d9da3f818c`, 5.10 adaptation via Steambot12/Templar and
+   OneFeiFan). O(n) refs_by_desc scan replaced by a dbitmap stored in
+   `binder_proc_ext`, keeping `binder_proc` KMI layout unchanged. No config
+   change. Needs build/KMI gate and IPC benchmark on device.
 
 ### Deferred / conditional
 
