@@ -1,0 +1,20 @@
+--- a/scripts/setlocalversion
++++ b/scripts/setlocalversion
+@@ -94,11 +94,13 @@
+ 			if atag="$(git describe --abbrev=12 2>/dev/null)"; then
+ 				echo "$atag" | awk -F- '{printf("-%05d-%s", $(NF-1),substr($(NF),0,13))}'
+ 
+-			# If we don't have a tag at all we print -g{commitish},
+-			# again using exactly 12 hex chars.
++			# If we don't have a tag at all (e.g. a shallow clone), keep the
++			# stock-style -<count>-g{commitish} shape using a 12-hex commit.
+ 			else
+-				head="$(echo $head | cut -c1-12)"
+-				printf '%s%s' -g $head
++				head="$(echo "$head" | cut -c1-12)"
++				count="$(git rev-list --count HEAD 2>/dev/null)"
++				[ -n "$count" ] || count=1
++				printf -- '-%05d-g%s' "$count" "$head"
+ 			fi
+ 		fi
+ 
