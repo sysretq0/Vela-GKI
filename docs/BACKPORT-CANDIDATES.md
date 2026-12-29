@@ -1,6 +1,6 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-> Status: as of patch series through 0125 (post-5.10.276 filesystem fixes). Backport sources
+> Status: as of patch series through 0130 (BORE 7.0.0 CFS backport). Backport sources
 > are our own CloudFox-Kernel
 > (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
 > `android12-5.10-cloudfox` (73 commits ahead of its
@@ -55,6 +55,7 @@ Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
 | 0115 | post-5.10.276 f2fs fixes | 4 upstream fixes (page_mkwrite i_size race, compressed-block CP persistence, IPU submit accounting, readonly segment checks). |
 | 0120 | post-5.10.276 VFS/FUSE/overlay fixes | 22 upstream fixes across fuse, overlayfs, namei, proc, super/VFS, fscrypt, eventpoll and virtiofs (UAF, bounds, lookup/remount and readdiredge cases). |
 | 0125 | post-5.10.276 ext4 migration fixes | Follow-ups to `ad82c63eed77` in 0110 completing partial-migration / extent-tree ownership cleanup. |
+| 0130 | BORE 7.0.0 (`firelzrd/bore-scheduler`) | 5.10 CFS backport derived from the `android12-5.10` CFS port in `riza220201/itel-rs4-kernel`; EEVDF-only features are omitted. Per-task state is a kmalloc'd `struct bore_ctx` referenced by one `sched_entity` KABI reserve slot, leaving slots 2-4 free. Runtime toggle `kernel.sched_bore`; enabled via `features.fragment`. |
 
 All patches apply cleanly to 5.10.276 in series order. No existing
 KMI-listed symbol or CRC changes. KMI build check still needs the CI run.
@@ -65,6 +66,17 @@ preserving their upstream commit provenance in each `.msg`. They cover
 ext4, f2fs, fuse, overlayfs, VFS/namei/proc, fscrypt and jbd2/eventpoll;
 WildKernels' non-upstream filesystem tuning patches and the EROFS ARM64 LZ4
 ASM path were intentionally not taken.
+
+## BORE scheduler (0130)
+
+BORE 7.0.0 by Masahito Suzuki (`firelzrd/bore-scheduler`) is backported to
+the 5.10 CFS scheduler using the `android12-5.10` CFS adaptation from
+`riza220201/itel-rs4-kernel` (5.10 branch) as the starting point. Upstream
+EEVDF-only pieces (slice protection, deadline rescaling, sleep credit, futex
+placement, base-slice tuning) have no CFS counterpart and are not carried.
+The per-task BORE state is a separately allocated `struct bore_ctx` referenced
+by a single pointer in `sched_entity`'s KABI reserve slot 1; slots 2-4 remain
+reserved. See `docs/BORE.md` for scope and the runtime toggle.
 
 ## Rejected / not applicable
 

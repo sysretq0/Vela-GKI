@@ -66,6 +66,12 @@ Run before shipping a kernel build.
   and confirm there are no WARN/BUG/error messages. Exercise an ext4 loop image
   (mount, xattr, unmount, fsck) and confirm stock vendor modules still load.
 
+- BORE (patch 0130): `dmesg | grep -i BORE` shows the BORE 7.0.0 banner,
+  `cat /proc/sys/kernel/sched_bore` is `1`, and `/proc/sched_debug` (for a
+  task) shows the burst fields. Toggle with
+  `echo 0 > /proc/sys/kernel/sched_bore` and verify UI/CPU-bound workloads
+  remain responsive with no sched warnings; re-enable with `echo 1`.
+
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
 (`workflow_dispatch` / `v*` tag) is the compile + strict KMI gate, and device
