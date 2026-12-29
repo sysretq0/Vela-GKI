@@ -111,7 +111,6 @@ areas.
   overlayfs, FUSE/TUN, user namespaces and tmpfs ACL/xattr probes pass; verify
   `/proc/self/ns/pid` and `/dev` devtmpfs work. `CFS_BANDWIDTH`/`CGROUP_PIDS`
   are intentionally off, so `--cpus`/`--pids-limit` are expected to be skipped.
-  Also check `nft list tables` works inside the container (`nftables` config).
 - vm.max_map_count (patch 0160): `adb shell cat /proc/sys/vm/max_map_count`
   reports `1048576`; a Wine/Proton/Winlator workload with many mappings starts
   without hitting the stock 65530 limit.
@@ -124,7 +123,7 @@ areas.
   binder-heavy workloads run normally; `dmesg | grep -i binder` has no ref/desc
   warnings or new failures, and the stock vendor modules still load (KMI gate).
 - Container security fixes (patch 0190): overlayfs copy_file_range across
-  layers still works, `unshare -n`/netns teardown with nftables/ULOG/NFLOG logging
+  layers still works, `unshare -n`/netns teardown with ULOG/NFLOG logging
   active produces no warnings or use-after-free splats, and cpuset v2
   containers behave as before.
 

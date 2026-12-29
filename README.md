@@ -33,7 +33,7 @@ in but disabled by default. See `docs/TESTING.md` for the remaining matrix.
 - BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; compiled in but disabled by default after device testing showed higher heat; `echo 1 > /proc/sys/kernel/sched_bore` enables it; see `docs/BORE.md`)
 - `futex_waitv()` syscall (449) for Wine/Proton/Box64 multi-futex waits
 - POSIX message queues, System V IPC and IPC namespaces, enabled using one `user_struct` KABI slot and one `task_struct` KABI slot
-- Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options, nftables/iptables-nft and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)
+- Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)
 - Configurable default `vm.max_map_count` (1048576 in `features.fragment`) for Wine/Proton/Winlator
 - ADIOS 4.0.0-rc1 (Adaptive Deadline I/O Scheduler) built in, opt-in per device (`echo adios > /sys/block/<dev>/queue/scheduler`); default scheduler unchanged
 - Binder descriptor bitmap lookup (upstream `15d9da3f818c`), bitmap kept in `binder_proc_ext` so `binder_proc` KMI layout is unchanged
