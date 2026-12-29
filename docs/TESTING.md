@@ -2,22 +2,24 @@
 
 Run before shipping a kernel build.
 
-**Current device status (2026-12-29):** the latest build with the filesystem
-backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140/0142),
-`POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150) and the Droidspaces config
-booted successfully on device.
+**Current device status (2026-12-29):** `v2.2.0` booted successfully on device
+with the filesystem backports (0062/0110-0125), BORE (0130), `futex_waitv`
+(0140/0142), `POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150), the Droidspaces
+config, max_map_count (0160), ADIOS (0170), binder bitmap (0180) and container
+security fixes (0190).
 
 ### Device validation results (reported on device, 2026-12-29)
 
 | Area | Result | Notes |
 |---|---|---|
-| Boot to home screen | PASS | Latest series booted cleanly |
+| Boot to home screen | PASS | `v2.2.0` booted cleanly |
 | BBRv3 | PASS | Worked great |
 | Droidspaces | PASS | Worked (namespaces/IPC/devtmpfs configured) |
 | Android 17 QPR2 BPF compatibility | PASS | Worked on device |
 | MGLRU (older v14 backport) | PASS | Worked well; known limitations remain |
 | clk global lookup | PASS | Boot noticeably faster |
 | BORE 7.0.0 | FAIL / off | Higher heat; default changed to off (`sched_bore=0`) |
+| ADIOS 4.0.0-rc1 (opt-in) | PASS | Listed and selected on `sdc`; `adios_version` reports `4.0.0-rc1` |
 | Filesystem soak, futex_waitv, POSIX MQ/SYSVIPC standalone, NTSync | PENDING | Checks below not yet recorded |
 
 The checks below remain the feature-level validation matrix for the pending
