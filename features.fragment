@@ -30,3 +30,7 @@ CONFIG_TMPFS_POSIX_ACL=y
 
 # vm.max_map_count default for Wine/Proton/Winlator (patch 0160)
 CONFIG_MAX_MAP_COUNT_DEFAULT=1048576
+
+# ADIOS I/O scheduler (patch 0170); built in, opt-in per device at runtime
+CONFIG_MQ_IOSCHED_ADIOS=y
+# CONFIG_MQ_IOSCHED_DEFAULT_ADIOS is not set

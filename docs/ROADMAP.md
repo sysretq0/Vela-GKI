@@ -18,6 +18,12 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
    `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` in `features.fragment`.
    *Real use:* Wine/Proton games and Winlator hit the 65530 VMA limit;
    gaming distros ship 1M.
+3. **ADIOS 4.0.0-rc1 I/O scheduler** — `patches/0170-adios-iosched.patch`
+   (rebased from the firelzrd/adios 5.10 port) + `CONFIG_MQ_IOSCHED_ADIOS=y`.
+   Built in but not the default scheduler (`MQ_IOSCHED_DEFAULT_ADIOS` off);
+   opt-in per device via `/sys/block/<dev>/queue/scheduler`. Self-contained
+   in `block/adios.c`, no exported layout changes. Test against
+   `mq-deadline`/`bfq` before making it default.
 
 ### Deferred / conditional
 

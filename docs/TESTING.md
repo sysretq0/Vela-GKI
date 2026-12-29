@@ -115,6 +115,11 @@ areas.
 - vm.max_map_count (patch 0160): `adb shell cat /proc/sys/vm/max_map_count`
   reports `1048576`; a Wine/Proton/Winlator workload with many mappings starts
   without hitting the stock 65530 limit.
+- ADIOS I/O scheduler (patch 0170, opt-in): `cat /sys/block/<dev>/queue/scheduler`
+  lists `[mq-deadline]`/`[bfq]` by default and includes `adios`; write `adios`
+  to the same file to switch, benchmark mixed I/O (large copy + app launch)
+  against the previous scheduler, and confirm `cat .../queue/iosched/adios_version`
+  reports `4.0.0-rc1`; switch back or reboot to restore the default.
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
