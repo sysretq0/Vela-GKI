@@ -82,6 +82,13 @@ Run before shipping a kernel build.
   creates a private IPC namespace; `/proc/sysvipc/{sem,msg,shm}` list entries;
   `dmesg` has no ipc warnings and module/ABI checks stay clean.
 
+- Droidspaces (GKI-safe config set): run `droidspaces check` (Settings ->
+  Requirements -> Check Requirements) and confirm PID/mount/UTS/IPC namespaces,
+  seccomp, devtmpfs, cgroup v2, network namespace/veth/bridge, IPv6 NAT, macvlan,
+  overlayfs, FUSE/TUN, user namespaces and tmpfs ACL/xattr probes pass; verify
+  `/proc/self/ns/pid` and `/dev` devtmpfs work. `CFS_BANDWIDTH`/`CGROUP_PIDS`
+  are intentionally off, so `--cpus`/`--pids-limit` are expected to be skipped.
+
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
 (`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
 (`workflow_dispatch` / `v*` tag) is the compile + strict KMI gate, and device

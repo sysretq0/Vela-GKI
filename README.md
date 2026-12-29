@@ -23,6 +23,7 @@ touching vendor modules or the vendor_boot image.
 - BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; enabled by default, `kernel.sched_bore=0` disables; see `docs/BORE.md`)
 - `futex_waitv()` syscall (449) for Wine/Proton/Box64 multi-futex waits
 - POSIX message queues, System V IPC and IPC namespaces, enabled using one `user_struct` KABI slot and one `task_struct` KABI slot
+- Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
   cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;

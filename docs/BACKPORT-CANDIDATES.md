@@ -81,6 +81,20 @@ The per-task BORE state is a separately allocated `struct bore_ctx` referenced
 by a single pointer in `sched_entity`'s KABI reserve slot 1; slots 2-4 remain
 reserved. See `docs/BORE.md` for scope and the runtime toggle.
 
+## Droidspaces compatibility
+
+Vela-GKI carries the GKI-safe Droidspaces configuration set in
+`features.fragment`: `SYSVIPC`, `POSIX_MQUEUE`, `IPC_NS`, `PID_NS`,
+`DEVTMPFS`, `NETFILTER_XT_MATCH_ADDRTYPE`, plus optional `USER_NS`,
+`MACVLAN`, IPv6 NAT, UFW/Fail2Ban netfilter options and `TMPFS_XATTR` /
+`TMPFS_POSIX_ACL`. ABI-safety comes from the SYSVIPC slot-6 pointer and the
+POSIX_MQUEUE `user_struct` slot-1 field; the Droidspaces kernel layout patches
+are therefore not applied (and their 6-7-8 layout patch would conflict with
+Vela's slot-6 pointer). `CFS_BANDWIDTH` and `CGROUP_PIDS` remain disabled
+because enabling them changes GKI layouts/CRCs and would require rebuilding
+all vendor modules. Use the Droidspaces app's Requirements check after boot
+to confirm all probes pass.
+
 ## Rejected / not applicable
 
 - **LZ4KD / LZ4KDR codecs** (`21154b1f02`, `f4fceeb79a`, `e904ad926a`):
