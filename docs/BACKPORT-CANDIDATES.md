@@ -57,11 +57,16 @@ Checked against `android/abi_gki_aarch64*` and `android/abi_gki_aarch64.xml`:
 | 0125 | post-5.10.276 ext4 migration fixes | Follow-ups to `ad82c63eed77` in 0110 completing partial-migration / extent-tree ownership cleanup. |
 | 0130 | BORE 7.0.0 (`firelzrd/bore-scheduler`) | 5.10 CFS backport derived from the `android12-5.10` CFS port in `riza220201/itel-rs4-kernel`; EEVDF-only features are omitted. Per-task state is a kmalloc'd `struct bore_ctx` referenced by one `sched_entity` KABI reserve slot, leaving slots 2-4 free. Compiled in via `features.fragment` but **runtime default off** (`kernel.sched_bore=0`) after device testing showed higher heat; opt in with `echo 1 > /proc/sys/kernel/sched_bore`. |
 | 0140 | `bf69bad38cf6` / `a0eb2da92b71` futex_waitv | Backports syscall 449 (`futex_waitv`) and futex_wait_multiple helpers to the 5.10 futex core; no KABI slot. |
+| 0142 | arm64 compat futex_waitv | Adds syscall 449 to `arch/arm64/include/asm/unistd32.h` and bumps `__NR_compat_syscalls` to 450 so 32-bit processes reach `futex_waitv`; no KABI impact. |
 | 0145 | POSIX_MQUEUE KABI adaptation | Moves `user_struct.mq_bytes` into `ANDROID_KABI_RESERVE(1)` via `ANDROID_KABI_USE`; enables `CONFIG_POSIX_MQUEUE=y`, `CONFIG_POSIX_MQUEUE_SYSCTL=y`, `CONFIG_IPC_NS=y`. Slot 2 stays free. |
 | 0150 | single-slot SYSVIPC KABI adaptation | Replaces inline `sysvsem`/`sysvshm` with one `task_struct` slot (`ANDROID_KABI_USE(6, struct sysvipc_state *sysvipc)`), allocated per task; enables `CONFIG_SYSVIPC=y`, `CONFIG_SYSVIPC_SYSCTL=y`, `CONFIG_IPC_NS=y`. Slots 3-5, 7-8 stay reserves. |
 
-All patches apply cleanly to 5.10.276 in series order. No existing
-KMI-listed symbol or CRC changes. KMI build check still needs the CI run.
+All patches apply cleanly to the pinned ACK commit
+(`5d61024e7d2e8ef69dfa5406dd20dc91c28b7f95`) in series order; the bootstrap
+now fails hard if any patch does not apply or is not verifiably already
+applied. No existing KMI-listed symbol or CRC changes. The strict KMI build
+gate passed in GitHub Actions run `52529928243` for `v2.0.0` (2026-12-29);
+each push is rebuilt with the same gate.
 
 Filesystem fixes 0110-0125 are backported from
 `lifeats666ln/kernel_common-5.10` (`android12-5.10`) post-5.10.276 commits,
@@ -105,6 +110,19 @@ Vela's slot-6 pointer). `CFS_BANDWIDTH` and `CGROUP_PIDS` remain disabled
 because enabling them changes GKI layouts/CRCs and would require rebuilding
 all vendor modules. Use the Droidspaces app's Requirements check after boot
 to confirm all probes pass.
+
+## Known limitations
+
+- **NTSync permissions:** to make `/dev/ntsync` usable with stock Android
+  ueventd/SELinux policies, the driver's delayed fixup sets it to `0666` and
+  relabels it `u:object_r:gpu_device:s0` with `__vfs_setxattr_noperm()`. This
+  is a pragmatic generic-kernel tradeoff rather than proper policy ownership;
+  vendor images with an NTSync sepolicy/ueventd rule should own the node.
+  It does not change KMI or exports.
+- **BORE:** compiled in but off by default after on-device heat regression
+  (`kernel.sched_bore=0`; opt in with `echo 1`).
+- **FUSE-BPF:** compiled out for stock Android behavior; present for future
+  opt-in work and untested on device.
 
 ## Rejected / not applicable
 
