@@ -10,10 +10,10 @@ partitions stay untouched.
 
 ## Highlights
 
-- **BORE 7.0.0 scheduler (optional, off by default)** - burst-oriented CFS
-  backport compiled in but disabled by default after on-device testing showed
-  higher heat. Enable for experiments with `echo 1 > /proc/sys/kernel/sched_bore`;
-  see `docs/BORE.md`.
+- **BORE 7.0.x scheduler (optional, off by default)** - burst-oriented CFS
+  backport (including the 7.0.1 RCU-safe children-walk fix) compiled in but
+  disabled by default after on-device testing showed higher heat. Enable for
+  experiments with `echo 1 > /proc/sys/kernel/sched_bore`; see `docs/BORE.md`.
 - **Filesystem correctness/security fixes** - post-5.10.276 backports for
   ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt and jbd2, including
   bounds and UAF fixes and f2fs compression/CP fixes.
@@ -26,6 +26,15 @@ partitions stay untouched.
   devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options and tmpfs
   ACL/xattr. `CFS_BANDWIDTH`/`CGROUP_PIDS` stay off because they break the
   GKI kABI and require rebuilding all vendor modules.
+- **ADIOS 4.0.0-rc1 I/O scheduler (opt-in)** - built in but not the default;
+  select per device with `echo adios > /sys/block/<dev>/queue/scheduler`.
+- **`vm.max_map_count` default raised to 1048576** - via the new
+  `CONFIG_MAX_MAP_COUNT_DEFAULT` option for Wine/Proton/Winlator workloads.
+- **Binder descriptor bitmap** - upstream `15d9da3f818c` backport (KMI-safe
+  placement in `binder_proc_ext`) for faster binder descriptor lookup.
+- **Container security fixes** - overlayfs cross-superblock copy check
+  (CVE-2026-68448), cpuset v2-mode race (CVE-2026-98972), and nfnetlink_log /
+  nf_log `pre_exit` teardown race (CVE-2026-93288).
 - **Android 17 QPR2 BPF compatibility** - backported 5.15 BPF helper
   support (`bpf_get_netns_cookie` for CGROUP_SOCKOPT/SOCK_OPS and
   `BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE`) plus a loader-only 5.15 `uname`
@@ -49,13 +58,20 @@ partitions stay untouched.
   behavior.
 - **Stock KMI and vendor-module compatibility** - no KMI-listed symbol or
   ABI layout changes; stock GKI module loading and AVB/dm-verity remain
-  unchanged. Non-listed new exports are trimmed by the strict KMI build.
+  unchanged. CI enforces a strict KMI symbol + CRC gate (all 7298
+  `android/abi_gki_aarch64.xml` symbols must match `Module.symvers`).
+- **Build hardening** - preflight/patch-series checks, pinned AnyKernel3 and
+  pahole downloads, package/SHA-256 validation, and ccache retention limited
+  to the 2 newest entries per branch.
 
-Latest build booted successfully on device. Device-tested results: BBRv3
-worked great, Droidspaces worked, Android 17 QPR2 BPF compatibility worked,
-MGLRU worked well, and the clk lookup made boot noticeably faster; BORE
-showed higher heat and is off by default. Feature-specific soak and functional
-checks remain in `docs/TESTING.md`.
+Last verified booting build: `v2.1.0`. Device-tested results: BBRv3 worked
+great, Droidspaces worked, Android 17 QPR2 BPF compatibility worked, MGLRU
+worked well, and the clk lookup made boot noticeably faster; BORE showed higher
+heat and is off by default. The newer additions (max_map_count default, ADIOS,
+binder descriptor bitmap, container security fixes) await device validation;
+see `docs/TESTING.md`. nftables is intentionally not enabled because
+`CONFIG_NF_TABLES` changes `struct net` layout and causes 760 KMI CRC
+mismatches.
 
 ## Install
 
@@ -76,6 +92,8 @@ checks remain in `docs/TESTING.md`.
   `echo 1` if experimenting. With a `sched_debug` build,
   `/proc/sched_debug` shows `se.burst_time` fields.
 - `cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`.
+- `cat /proc/sys/vm/max_map_count` reports `1048576`; `cat /sys/block/<dev>/queue/scheduler`
+  includes `adios` (default remains the stock scheduler).
 - `ls -l /dev/ntsync` shows the NTSync device.
 - `ls /proc/self/ns/ipc` and `ls /proc/sysvipc` work; `ipcs` and POSIX
   message queues are available.
