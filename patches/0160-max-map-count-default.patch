@@ -15,10 +15,10 @@ index 74ae695..9f337d0 100644
  extern int sysctl_max_map_count;
  
 diff --git a/mm/Kconfig b/mm/Kconfig
-index bdb5b7a..2fa4ec5 100644
+index bdb5b7a..dff1f06 100644
 --- a/mm/Kconfig
 +++ b/mm/Kconfig
-@@ -6,6 +6,17 @@ config SELECT_MEMORY_MODEL
+@@ -6,6 +6,20 @@ config SELECT_MEMORY_MODEL
  	def_bool y
  	depends on ARCH_SELECT_MEMORY_MODEL
  
@@ -32,6 +32,9 @@ index bdb5b7a..2fa4ec5 100644
 +	  number of memory mappings per process. Wine/Proton and similar
 +	  workloads with very many mappings may need a larger value; the
 +	  stock Linux default is 65530 (USHRT_MAX - 5).
++	  Note that ELF coredumps create one section per VMA and store the
++	  section count in a 16-bit field unless extended numbering is used;
++	  some userspace tools can be surprised above 65535 VMAs.
 +
  choice
  	prompt "Memory model"
