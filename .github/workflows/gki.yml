@@ -22,6 +22,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 env:
   CLANG_VERSION: r639965
@@ -211,6 +212,7 @@ jobs:
       # Hermetic build.sh: pinned prebuilts from the depth-1 clones, clang 24
       # from gki-local.config. rsync shim keeps the host_tools symlink happy.
       - name: Build GKI
+        id: compile-kernel
         env:
           CCACHE_BASEDIR: ${{ github.workspace }}
           CCACHE_NOHASHDIR: "true"
@@ -279,6 +281,19 @@ jobs:
         with:
           path: ~/.cache/ccache
           key: ccache-gki-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+
+      - name: Prune stale ccache entries (keep 2 newest per branch)
+        if: ${{ (success() || failure()) && steps.compile-kernel.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PREFIX="ccache-gki-${{ runner.os }}-${{ github.ref_name }}-"
+          IDS=$(gh api "repos/${{ github.repository }}/actions/caches?per_page=100&key=${PREFIX}&sort=last_accessed_at&direction=desc" \
+            --jq '.actions_caches[2:][].id' 2>/dev/null || true)
+          for id in $IDS; do
+            echo "Pruning cache id=$id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" 2>/dev/null || true
+          done
 
       - name: Upload dist
         uses: actions/upload-artifact@v6
