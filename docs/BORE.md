@@ -41,32 +41,55 @@ device; behavior/performance A/B validation below remains to be completed.
 
 ## How to test on device
 
-Use `adb` (commands writing sysctls need root):
+From a root shell on the device (Magisk/KernelSU terminal, Termux with `su`,
+or any terminal app running as uid 0) — no `adb` needed:
 
 ```sh
-adb shell 'dmesg | grep -i BORE'                  # BORE 7.0.0 banner
-adb shell 'cat /proc/sys/kernel/sched_bore'       # 1 = active
-adb shell 'ls /proc/sys/kernel/sched_burst_*'
-adb shell 'cat /proc/sched_debug | grep -m3 "se\.burst"'
+id                                                # uid=0(root)
+dmesg | grep -i BORE                              # BORE 7.0.0 banner
+cat /proc/sys/kernel/sched_bore                   # 1 = active
+ls /proc/sys/kernel/sched_burst_*
+cat /proc/sched_debug 2>/dev/null | grep -m3 'se\.burst'
 ```
+
+If using `adb`, the same commands work with `adb shell` and `su -c` around
+writes; on-device root shells can write the sysctl directly.
 
 Confirm the per-task burst fields appear (a debugfs/`sched_debug` build is
 needed for the last command). Then test runtime control and A/B behavior:
 
 ```sh
-adb shell 'su -c "echo 0 > /proc/sys/kernel/sched_bore"'   # baseline CFS
-adb shell 'cat /proc/sys/kernel/sched_bore'                # 0
-adb shell 'su -c "echo 1 > /proc/sys/kernel/sched_bore"'   # BORE on
+echo 0 > /proc/sys/kernel/sched_bore   # baseline CFS
+cat /proc/sys/kernel/sched_bore        # 0
+echo 1 > /proc/sys/kernel/sched_bore   # BORE back on
 ```
 
+If writable via sysctl: `sysctl kernel.sched_bore=0` / `sysctl kernel.sched_bore=1`.
+If the shell gets EACCES, the root manager may need the command run in its
+own root context (`su -c ...`); do not disable SELinux just for this test.
+
 For the responsiveness comparison, keep the same device/thermal state and
-run a background CPU load (`yes > /dev/null` per CPU, or `stress-ng --cpu`),
-then launch an app (`am start -W`), scroll a long list and sample
-`dumpsys gfxinfo`/SurfaceFlinger --latency. Repeat with `sched_bore=0` and
-`1`, and also check CPU throughput and battery drain. After any run:
+run a background CPU load on-device:
 
 ```sh
-adb shell 'dmesg | grep -iE "warn|bug|soft lockup|hung task|sched"'
+pids=""
+i=0
+while [ "$i" -lt "$(nproc)" ]; do
+    yes > /dev/null &
+    pids="$pids $!"
+    i=$((i+1))
+done
+# launch/scroll apps now: am start -W, dumpsys gfxinfo ...
+kill $pids
+```
+
+Launch an app with `am start -W`, scroll a long list and sample
+`dumpsys gfxinfo`/`dumpsys SurfaceFlinger --latency`; repeat with
+`sched_bore=0` and `1`, and check CPU throughput, battery (`dumpsys battery`)
+and thermal (`cat /sys/class/thermal/thermal_zone*/temp`). After any run:
+
+```sh
+dmesg | grep -iE "warn|bug|soft lockup|hung task|sched"
 ```
 
 Optionally exercise the tunables `sched_burst_inherit_type` (0-2),
