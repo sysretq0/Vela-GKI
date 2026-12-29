@@ -9,7 +9,7 @@ Run before shipping a kernel build.
   (e.g. a media app with scoped storage) and confirm reads/writes succeed.
 - Vendor modules: `lsmod` lists the stock vendor modules and
   `dmesg | grep -i 'module'` has no load errors, and Wi-Fi/display/touch work.
-- `adb shell uname -r` reports `5.10.276-android12-9-g…-Vela-GKI` on tagged release builds (manual and local builds omit `-Vela-GKI`).
+- `adb shell uname -r` reports `5.10.276-android12-9-000NN-g…-Vela-GKI` on tagged release builds; manual and local builds report the stock-shaped `5.10.276-android12-9-000NN-g…` without the suffix.
 - If `CONFIG_FUSE_BPF` is ever enabled, also run the AppFuse checks above
   and confirm no `fuse_bpf` WARNs/errors in dmesg.
 

@@ -73,7 +73,7 @@ Kernel-only (works with a stock Android 17 QPR2 ROM/GSI, no ROM forks):
   `5.15.148-vela` (the platform requires >= 5.15.136) only to root
   `netbpfload`, `bpfloader` and `uprobestatsbpfload` processes. Everything
   else, including vendor modules and `uname -r` from a shell, still sees
-  the real release build string (`5.10.276-android12-9-...-Vela-GKI` on tagged releases).
+  the real release build string (`5.10.276-android12-9-000NN-g...-Vela-GKI` on tagged releases).
 
 CGROUP_SOCK_ADDR already had `bpf_get_netns_cookie` in 5.10, so the
 bind4/bind6 5.15 verifier path works; only the return-value handling

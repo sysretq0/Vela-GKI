@@ -5,6 +5,7 @@
 0025-tcp-bbrv3-backport-5.10.patch net: tcp: backport BBRv3 congestion control
 0027-ntsync-backport-5.10.patch misc: backport NT synchronization primitive driver (ntsync)
 0028-mglru-backport-5.10.patch mm: multi-gen LRU backport for android12-5.10
+0029-setlocalversion-stock-style-count-in-shallow-clone.patch scripts: setlocalversion: keep numeric count in shallow clones
 0030-vela-brand-uname.patch scripts: setlocalversion: add Vela-GKI suffix only on tagged release builds
 0040-bpf-netns-cookie-cgroup-sockopt.patch bpf: allow bpf_get_netns_cookie in CGROUP_SOCKOPT
 0045-bpf-netns-cookie-sock-ops.patch bpf: allow bpf_get_netns_cookie in SOCK_OPS
