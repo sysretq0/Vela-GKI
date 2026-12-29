@@ -4,3 +4,6 @@ CONFIG_NTSYNC=y
 # Multi-Gen LRU page reclaim
 CONFIG_LRU_GEN=y
 CONFIG_LRU_GEN_ENABLED=y
+
+# BORE burst-oriented CFS scheduler (firelzrd)
+CONFIG_SCHED_BORE=y

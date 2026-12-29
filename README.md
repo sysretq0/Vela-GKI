@@ -20,6 +20,7 @@ touching vendor modules or the vendor_boot image.
 - NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
 - MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
 - Post-5.10.276 filesystem correctness/security backports (ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt)
+- BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; enabled by default, `kernel.sched_bore=0` disables; see `docs/BORE.md`)
 - CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
   cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
 - Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
@@ -86,7 +87,7 @@ anykernel.sh         AnyKernel3 install script
 
 Docs: `docs/ANDROID17-QPR2-BPF.md` (QPR2 BPF gate/backports),
 `docs/BACKPORT-CANDIDATES.md` (CloudFox-Kernel survey, compression/mm/clk
-patches, KMI analysis), `docs/MGLRU.md`, `docs/TESTING.md`.
+patches, KMI analysis), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
 
 ## Credits
 
@@ -108,6 +109,9 @@ patches, KMI analysis), `docs/MGLRU.md`, `docs/TESTING.md`.
   [WildKernels GKI template](https://github.com/WildKernels/AnyKernel3)
 - FUSE-BPF 5.10 backport and BTF build fixes from
   [WildKernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
+- [firelzrd/bore-scheduler](https://github.com/firelzrd/bore-scheduler) — BORE 7.0.0 by Masahito Suzuki;
+  android12-5.10 CFS adaptation based on the 5.10 backport in
+  [riza220201/itel-rs4-kernel](https://github.com/riza220201/itel-rs4-kernel)
 - AOSP Clang prebuilts
 
 ## License
