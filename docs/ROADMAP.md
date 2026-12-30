@@ -100,11 +100,19 @@ Slot counts above come from the pinned ACK headers
 
 ## Rules for claiming free kABI slots
 
-- **Use the macros, do not hand-mask.** `ANDROID_KABI_USE(n, type field)` and
-  `_ANDROID_KABI_REPLACE()` already collapse to the original reserved `u64`
-  under `__GENKSYMS__` (`include/linux/android_kabi.h`). Never open-code a
-  replacement field or wrap it in a manual `#ifndef __GENKSYMS__`; that is what
-  `0145` and `0150` do.
+- **Prefer the macros; manual guards are exceptional and must be justified.**
+  `ANDROID_KABI_USE(n, type field)` and `_ANDROID_KABI_REPLACE()` already
+  collapse to the original reserved `u64` under `__GENKSYMS__`
+  (`include/linux/android_kabi.h`); do not open-code a replacement field.
+  A manual `#ifndef __GENKSYMS__` / `#ifdef __GENKSYMS__` guard is allowed
+  only when it keeps the ABI contract of existing exported symbols/types
+  intact (for example hiding an additive enum member, or keeping pre-change
+  offsets for genksyms while the real layout is unchanged or stays internal).
+  Every such patch must carry a `GENKSYMS-USE:` rationale in its `.msg`
+  (checked by `scripts/check-patch-hygiene.py`), and must not be used to make
+  a real layout/type break pass the CRC gate. For ABI-visible state changes
+  use an out-of-line pointer/reserve slot (as `0028`, `0130`, `0145`, `0150`
+  do) or run an explicit struct-offset/pahole audit.
 - **One patch, one slot entry.** Every commit that claims a slot must update
   the *Allocated* / *Free* columns in this file in the same commit, and must
   keep the layout size identical so `pahole`/offset checks stay clean.

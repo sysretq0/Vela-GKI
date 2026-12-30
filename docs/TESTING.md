@@ -136,7 +136,11 @@ areas.
   and a reboot loop for SODs/regressions; `dmesg` must have no warnings/Oops.
 
 Note: `patches/` are statically checked to apply to 5.10.276 in series order
-(`git apply --check --whitespace=error-all`) in a scratch tree; the CI build
+(`git apply --check --whitespace=error-all`) in a scratch tree.
+`scripts/preflight.sh` also runs `scripts/check-patch-hygiene.py`, which
+rejects added-line trailing whitespace, duplicate new-file creation,
+cross-patch Makefile source dependencies, and manual `__GENKSYMS__` guards
+without a `GENKSYMS-USE:` rationale in the matching `.msg`. The CI build
 (`workflow_dispatch` / `v*` tag) runs `scripts/preflight.sh`, checks every
 required `.config` option, validates all 7298 `android/abi_gki_aarch64.xml`
 symbols against `Module.symvers` with CRC matching (`scripts/check-kmi.py`),

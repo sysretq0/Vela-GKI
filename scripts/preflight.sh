@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 for f in bootstrap-gki.sh anykernel.sh btf.fragment net.fragment features.fragment \
          scripts/check-config.sh scripts/config-assertions.txt scripts/check-patches.sh \
-         scripts/check-kmi.py; do
+         scripts/check-patch-hygiene.py scripts/check-kmi.py; do
   [ -f "$f" ] || { echo "missing required file: $f" >&2; exit 1; }
 done
 
@@ -14,10 +14,11 @@ bash -n bootstrap-gki.sh
 bash -n scripts/check-config.sh
 bash -n scripts/check-patches.sh
 bash -n scripts/preflight.sh
-python3 -m py_compile scripts/check-kmi.py
+python3 -m py_compile scripts/check-kmi.py scripts/check-patch-hygiene.py
 rm -rf scripts/__pycache__
 
 scripts/check-patches.sh
+python3 scripts/check-patch-hygiene.py
 
 # config assertions file must be non-empty (same counting as check-config.sh)
 n=$(awk '/^$/{next} /^#/{if ($0 !~ /^# CONFIG_.* is not set$/) next} {n++} END{print n+0}' scripts/config-assertions.txt)

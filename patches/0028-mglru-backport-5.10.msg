@@ -23,3 +23,9 @@ Follow-up fixes included:
   in evict_pages().
 Newer mainline MGLRU fixes that depend on post-v14 folio/LRU-refs/memcg
 reparenting refactors are not included; see docs/MGLRU.md.
+
+GENKSYMS-USE: hides appended MGLRU members/includes from genksyms so
+existing exported symbol CRCs stay unchanged; state is appended to internal
+containers or held out-of-line (mm->lru_gen via ANDROID_KABI_USE slot 1).
+See docs/MGLRU.md: verify with a full-LTO build and struct-offset comparison
+before extending the guard to ABI-visible types.

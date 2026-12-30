@@ -19,3 +19,8 @@ on BPF_SYSCALL.
 /sys/fs/fuse/features/fuse_bpf and the BPF_PROG_TYPE_FUSE sysfs attributes are
 only registered when CONFIG_FUSE_BPF=y, so userspace does not probe
 FUSE-BPF support when the feature is compiled out.
+
+GENKSYMS-USE: BPF_PROG_TYPE_FUSE is appended to enum bpf_prog_type inside
+#ifndef __GENKSYMS__ so genksyms keeps the existing bpf export CRCs and does
+not treat the additive UAPI enum member as a change to existing types.  The
+feature is compiled out unless CONFIG_FUSE_BPF=y.
