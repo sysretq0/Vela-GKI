@@ -275,7 +275,8 @@ clone external/bazel-skylib platform/external/bazel-skylib "$KLEAF_BUILD_BRANCH"
 clone external/stardoc platform/external/stardoc "$KLEAF_BUILD_BRANCH"
 clone external/python/absl-py platform/external/python/absl-py "$KLEAF_BUILD_BRANCH"
 clone prebuilts/build-tools platform/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
-clone prebuilts/clang-tools platform/prebuilts/clang-tools "$KLEAF_BUILD_BRANCH"
+# prebuilts/clang-tools only supplies bindgen for Rust builds; common 6.1
+# kernel_aarch64 has no Rust toolchain, so skip that multi-hundred-MB clone.
 clone prebuilts/kernel-build-tools kernel/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
 clone prebuilts/bazel/linux-x86_64 platform/prebuilts/bazel/linux-x86_64 "$KLEAF_BUILD_BRANCH"
 clone prebuilts/jdk/jdk11 platform/prebuilts/jdk/jdk11 "$KLEAF_BUILD_BRANCH"
