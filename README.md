@@ -16,7 +16,10 @@ configuration boots successfully to the home screen on device. Device-tested
 results: BBRv3 worked great, Droidspaces worked, Android 17 QPR2 BPF
 compatibility worked, MGLRU worked well, and the clk global lookup made boot
 noticeably faster. BORE 7.0.0 tested poorly (higher heat) and is now compiled
-in but disabled by default. See `docs/TESTING.md` for the remaining matrix.
+in but disabled by default. Reflex 0.4.0 was tested on device by the
+maintainer. The post-v2.2.0 patch/CI cleanup commits are statically checked
+only; their build/device retest is pending. See `docs/TESTING.md` for the
+remaining matrix.
 
 ## Features
 

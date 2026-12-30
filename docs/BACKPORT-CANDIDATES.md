@@ -137,10 +137,10 @@ to confirm all probes pass.
   GKI (vendor module owns it). Not useful for the generic zip.
 - **zram/zsmalloc fixes** (`346a56af2d`, `9c92391611`, `f9f7acaec8`,
   `11feacb870`): same reason - zram/zsmalloc are not in gki_defconfig.
-- **sched/cass** (10 commits), **le9uo** (3 commits), **cpufreq reflex
-  governor** (3 commits), **KernelSU** (2 commits): out-of-tree projects,
-  not upstream-reviewed backports; the user-visible policy/behaviour changes
-  do not belong in a generic GKI kernel.
+- **sched/cass** (10 commits), **le9uo** (3 commits), **KernelSU**
+  (2 commits): out-of-tree projects, not upstream-reviewed backports; the
+  user-visible policy/behaviour changes do not belong in a generic GKI kernel.
+  (Reflex CPUFreq is adopted separately as patch `0200`; see `docs/ROADMAP.md`.)
 - **LZ4 core update**: CloudFox's branch has no LZ4 core update; 5.10.276
   already has the upstream LZ4 fixes through 2022 (including
   `LZ4_decompress_safe_partial` OOB fix). Mainline `lib/lz4` has only header
