@@ -133,10 +133,10 @@ stage: base config + fragments apply cleanly and `check-config.sh` passes all
 
 ### Included baseline
 
-1. **Toolchain** — AOSP Clang `r639965`, NDK `r30` sysroot (API/triple stays
+1. **Toolchain** — AOSP Clang `r639965`, NDK `r26` sysroot (API/triple stays
    `aarch64-linux-android31`), achieved by patching
    `common/build.config.constants` (`0001`) and the local `build/kernel`
-   workspace references (`workspace/kernel-build/0001-ndk-r30.patch`);
+   workspace references (`workspace/kernel-build/0001-ndk-r26.patch`);
    `bootstrap-gki.sh` generates `prebuilts/clang/host/linux-x86/kleaf/versions.bzl`
    and a Bazel 6-compatible clang `BUILD.bazel`.
 2. **SYSVIPC KABI fix** — `0010-sysvipc-single-slot.patch`: `CONFIG_SYSVIPC`

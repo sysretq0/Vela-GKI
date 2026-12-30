@@ -286,7 +286,7 @@ clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
 
 apply_common_series
 
-# kernel/build local patch (NDK r30 paths).
+# kernel/build local patch (NDK r26 paths).
 ws_patch_dir="$PATCH_DIR/workspace/kernel-build"
 if [ -d "$ws_patch_dir" ]; then
   for pf in "$ws_patch_dir"/*.patch; do

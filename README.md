@@ -10,7 +10,7 @@ Two ACK bases are supported from one repo and one shallow-clone bootstrap:
 | `GKI_VERSION` | ACK branch | Base | Backend | Clang | NDK | KMI | ABI file | Output |
 |---|---|---|---|---|---|---|---|---|
 | `android12-5.10` (default) | `android12-5.10-lts` | 5.10.276 | `build/build.sh` | r639965 (24.0.1) | — | gen 9 | `abi_gki_aarch64.xml` | `out/android12-5.10/dist` |
-| `android14-6.1` | `android14-6.1-lts` | 6.1.196 | Kleaf (`tools/bazel`) | r639965 (24.0.1) | r30 sysroot | gen 11 | `abi_gki_aarch64.stg` | `out/android14-6.1/dist` |
+| `android14-6.1` | `android14-6.1-lts` | 6.1.196 | Kleaf (`tools/bazel`) | r639965 (24.0.1) | r26 sysroot | gen 11 | `abi_gki_aarch64.stg` | `out/android14-6.1/dist` |
 
 `android14-6.1` is new: its bootstrap, Kleaf workspace, fragment merge and KMI
 checker are validated locally through the Kleaf `kernel_aarch64_config` stage.
@@ -55,7 +55,7 @@ remaining matrix.
 ### 6.1 baseline (`android14-6.1`)
 
 - Linux 6.1.196 ACK (`android14-6.1-lts`, KMI generation 11), built with Kleaf
-  and AOSP Clang r639965 + NDK r30 sysroot (pruned prebuilt checkouts)
+  and AOSP Clang r639965 + NDK r26 sysroot (pruned prebuilt checkouts)
 - Stock BPF/BTF, MGLRU (`LRU_GEN`), POSIX MQ, WireGuard, overlayfs, BTF root,
   full netfilter/ipset/CAKE helper set
 - BBRv3 + PLB congestion control by default (`CONFIG_DEFAULT_BBR3=y`), plus
@@ -102,7 +102,7 @@ One bootstrap for both backends (depth-1 git clones, no `repo sync`):
 ./bootstrap-gki.sh
 GKI_VERSION=android12-5.10 ./scripts/build-gki.sh
 
-# 6.1: shallow clones of the Kleaf workspace subset + pruned Clang + NDK r30
+# 6.1: shallow clones of the Kleaf workspace subset + pruned Clang + NDK r26
 GKI_VERSION=android14-6.1 ./bootstrap-gki.sh
 GKI_VERSION=android14-6.1 LTO=thin ./scripts/build-gki.sh
 GKI_VERSION=android14-6.1 ./scripts/verify-build.sh
