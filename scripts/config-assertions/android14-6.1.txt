@@ -1,16 +1,36 @@
 # Exact lines expected in the built android14-6.1 .config
 # (out/android14-6.1/common/.config).
 # One assertion per line; '#' comments and blank lines are ignored.
-# CONFIG_FUSE_BPF is not used on 6.1; check-config.sh handles it only for
-# versions that enable it.
+# FUSE-BPF is present on 6.1 but deliberately disabled.
 CONFIG_DEBUG_INFO_BTF=y
 CONFIG_MODVERSIONS=y
 CONFIG_BPF_UNPRIV_DEFAULT_OFF=y
 
-# BBR + CAKE
+# BBRv3 + CAKE
 CONFIG_TCP_CONG_BBR=y
-CONFIG_DEFAULT_TCP_CONG="bbr"
+CONFIG_TCP_CONG_BBR3=y
+CONFIG_DEFAULT_BBR3=y
+CONFIG_DEFAULT_TCP_CONG="bbr3"
+# CONFIG_TCP_CONG_BIC is not set
+# CONFIG_TCP_CONG_WESTWOOD is not set
+# CONFIG_TCP_CONG_HTCP is not set
 CONFIG_NET_SCH_CAKE=y
+
+# NTSync (patch 0040)
+CONFIG_NTSYNC=y
+
+# ADIOS (patch 0050), opt-in
+CONFIG_MQ_IOSCHED_ADIOS=y
+# CONFIG_MQ_IOSCHED_DEFAULT_ADIOS is not set
+
+# Stock 6.1 features kept explicit
+CONFIG_LRU_GEN=y
+CONFIG_LRU_GEN_ENABLED=y
+CONFIG_POSIX_MQUEUE=y
+CONFIG_POSIX_MQUEUE_SYSCTL=y
+CONFIG_FUSE_FS=y
+# CONFIG_FUSE_BPF is not set
+CONFIG_BPF_SYSCALL=y
 
 # Droidspaces (GKI-safe set)
 CONFIG_SYSVIPC=y

@@ -56,8 +56,10 @@ remaining matrix.
 
 - Linux 6.1.196 ACK (`android14-6.1-lts`, KMI generation 11), built with Kleaf
   and AOSP Clang r639965 + NDK r30 sysroot (pruned prebuilt checkouts)
-- Stock BPF/BTF, MGLRU (`LRU_GEN`), POSIX MQ, BBRv1 + CAKE, WireGuard,
-  overlayfs, BTF root, full netfilter/ipset/CAKE helper set
+- Stock BPF/BTF, MGLRU (`LRU_GEN`), POSIX MQ, WireGuard, overlayfs, BTF root,
+  full netfilter/ipset/CAKE helper set
+- BBRv3 + PLB congestion control by default (`CONFIG_DEFAULT_BBR3=y`), plus
+  NTSync (`/dev/ntsync`) and ADIOS 4.0.0-rc1 (opt-in) 6.1 backports
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -67,10 +69,10 @@ remaining matrix.
 - Same AnyKernel3 flow (`anykernel/android14-6.1.sh`), slot-aware boot install
 
 Not yet ported to 6.1 (keep the 6.1 series minimal until each is rebased and
-device-tested): BBRv3, NTSync, BORE, Reflex, ADIOS, binder dbitmap, container
-security backports, clk hashtable, zstd/LZO/XZ/arm64-mm/CMA backports, and the
-5.10 uname/branding patches. Futex_waitv and MGLRU are already upstream in 6.1.
-See `docs/ROADMAP.md`.
+device-tested): BORE 7.0.0, Reflex CPUFreq, container security backports, clk
+hashtable, zstd/LZO/XZ/arm64-mm/CMA backports, and the 5.10 uname/branding
+patches. Futex_waitv, MGLRU, binder dbitmap and FUSE-BPF are already upstream
+in 6.1; FUSE-BPF stays off by default. See `docs/ROADMAP.md`.
 
 ## Requirements
 
@@ -180,7 +182,9 @@ inventory), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
 - [lifeats666ln/kernel_common-5.10](https://github.com/lifeats666ln/kernel_common-5.10)
   for the MGLRU ABI-restoration commits and post-5.10.276 filesystem fixes for `android12-5.10`
 - [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)
-  for the BBRv3 and NTSync 5.10 backports and the 6.1 Kleaf build template reference
+  for the BBRv3, NTSync and ADIOS 5.10/6.1 backports and the 6.1 Kleaf build
+  template reference; 6.1 BBRv3 port by fatalcoder524, ntsync base driver by
+  Elizabeth Figura (Codeweavers), ADIOS by Masahito Suzuki
 - [Droidspaces-OSS](https://github.com/ravindu644/Droidspaces-OSS) for the
   6.1 SYSVIPC task_struct KABI approach (nullptr-t-oss, GKI below-6.12 fix)
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) and the

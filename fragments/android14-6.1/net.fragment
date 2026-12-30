@@ -1,9 +1,11 @@
-# 6.1 networking: BBR + CAKE / SQM / firewall / VPN helpers.
-# BBRv3 is not part of the 6.1 baseline yet (needs a backport patch); use BBRv1
-# until that series is ported.
+# 6.1 networking: BBRv3 + CAKE / SQM / firewall / VPN helpers.
 CONFIG_TCP_CONG_ADVANCED=y
+# CONFIG_TCP_CONG_BIC is not set
+# CONFIG_TCP_CONG_WESTWOOD is not set
+# CONFIG_TCP_CONG_HTCP is not set
 CONFIG_TCP_CONG_BBR=y
-CONFIG_DEFAULT_BBR=y
+CONFIG_TCP_CONG_BBR3=y
+CONFIG_DEFAULT_BBR3=y
 
 CONFIG_NET_SCH_FQ=y
 CONFIG_NET_SCH_FQ_CODEL=y

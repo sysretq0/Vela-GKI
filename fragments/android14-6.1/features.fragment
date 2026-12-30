@@ -5,7 +5,27 @@ CONFIG_BPF_EVENTS=y
 CONFIG_KPROBE_EVENTS=y
 CONFIG_UPROBES=y
 CONFIG_UPROBE_EVENTS=y
+CONFIG_BPF_SYSCALL=y
 CONFIG_BPF_UNPRIV_DEFAULT_OFF=y
+
+# Filesystem baseline parity (FUSE-BPF exists on 6.1 but stays off by default)
+CONFIG_FUSE_FS=y
+# CONFIG_FUSE_BPF is not set
+
+# Multi-Gen LRU page reclaim (stock 6.1 default; explicit for 5.10 parity)
+CONFIG_LRU_GEN=y
+CONFIG_LRU_GEN_ENABLED=y
+
+# POSIX message queues (stock 6.1 default; explicit for 5.10 parity)
+CONFIG_POSIX_MQUEUE=y
+CONFIG_POSIX_MQUEUE_SYSCTL=y
+
+# NT synchronization primitives (patch 0040)
+CONFIG_NTSYNC=y
+
+# ADIOS I/O scheduler (patch 0050); built in, opt-in per device
+CONFIG_MQ_IOSCHED_ADIOS=y
+# CONFIG_MQ_IOSCHED_DEFAULT_ADIOS is not set
 
 # vm.max_map_count default for Wine/Proton/Winlator (patch 0020)
 CONFIG_MAX_MAP_COUNT_DEFAULT=1048576

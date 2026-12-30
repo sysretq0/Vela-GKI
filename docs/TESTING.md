@@ -173,6 +173,14 @@ validated locally; full compile/CI build and device test are pending.
   is stock (`CONFIG_POSIX_MQUEUE=y`). SYSVIPC KABI: confirm module loading
   stays clean (task_struct slot 6 used by `0010-sysvipc-single-slot.patch`;
   slots 7-8 remain free).
+- BBRv3: `/proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3` and
+  `/proc/sys/net/ipv4/tcp_plb_enabled` exists; bulk transfer with `bbr3` and
+  `cubic` stays clean in dmesg (same runtime checks as the 5.10 BBRv3 list).
+- NTSync: `/dev/ntsync` exists, `dmesg | grep -i ntsync` is clean, and a
+  Wine/Proton/Box64 workload using NT sync objects runs.
+- ADIOS (opt-in): `/sys/block/<dev>/queue/scheduler` lists `adios` alongside
+  the default; switching to `adios` reports `adios_version` `4.0.0-rc1` and
+  benchmarks cleanly; boot default remains unchanged.
 - `cat /proc/sys/vm/max_map_count` reports `1048576` (patch `0020`).
 - AnyKernel3 zip: flashing onto a 6.1 device is accepted
   (`android14-11 OK`), flashing a 5.10 boot is refused unless `allow-any-6.1`

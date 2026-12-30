@@ -1,3 +1,6 @@
 0001-toolchain-clang-r639965.patch toolchain: use AOSP Clang r639965 for 6.1
 0010-sysvipc-single-slot.patch include/linux/sched.h: keep task_struct KABI when CONFIG_SYSVIPC=y with one slot
 0020-max-map-count-default.patch mm: make the default vm.max_map_count configurable
+0030-bbrv3-backport-6.1.patch net: tcp: backport BBRv3 + PLB to android14-6.1
+0040-ntsync-backport-6.1.patch misc: backport NT synchronization primitive driver (ntsync) to 6.1
+0050-adios-iosched-6.1.patch block: add ADIOS (Adaptive Deadline I/O Scheduler) 4.0.0-rc1 to 6.1

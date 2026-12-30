@@ -152,9 +152,22 @@ stage: base config + fragments apply cleanly and `check-config.sh` passes all
 4. **Fragments** — `fragments/android14-6.1/{droidspaces,net,features}.fragment`:
    Droidspaces config (`SYSVIPC`, `IPC_NS`, `PID_NS`, `USER_NS`, `DEVTMPFS`,
    `MACVLAN`, `TMPFS_XATTR`, `TMPFS_POSIX_ACL`, netfilter/ipset helpers),
-   BBRv1 + CAKE + WireGuard, BTF/BPF tracing, `BPF_UNPRIV_DEFAULT_OFF`.
-   POSIX_MQUEUE, MGLRU (`LRU_GEN`), OVERLAY_FS and BINFMT_MISC are already
-   enabled in the stock 6.1 `gki_defconfig`.
+   BBRv3 + CAKE + WireGuard, BTF/BPF tracing, `BPF_UNPRIV_DEFAULT_OFF`,
+   `NTSYNC`, `MQ_IOSCHED_ADIOS`, and explicit 5.10-parity config for stock
+   defaults (`LRU_GEN`/`LRU_GEN_ENABLED`, `POSIX_MQUEUE`/`_SYSCTL`, `FUSE_FS`,
+   `BPF_SYSCALL`; `FUSE_BPF` off). `OVERLAY_FS`/`BINFMT_MISC` are stock 6.1
+   defaults enabled in the fragment.
+5. **Imported 6.1 feature backports** — from WildKernels/kernel_patches with
+   provenance in the `.msg` files:
+   - `0030-bbrv3-backport-6.1.patch` (BBRv3 + PLB, fatalcoder524; manual
+     `__GENKSYMS__` guards keep tcp_sock/tcp_skb_cb/rate_sample/enum layouts
+     stock, documented with a `GENKSYMS-USE:` rationale; no KABI reserve slot)
+   - `0040-ntsync-backport-6.1.patch` (ntsync base by Elizabeth Figura +
+     android14-6.1 Kconfig/Makefile wiring, built in via `CONFIG_NTSYNC=y`)
+   - `0050-adios-iosched-6.1.patch` (ADIOS 4.0.0-rc1 by Masahito Suzuki,
+     opt-in per device; `MQ_IOSCHED_DEFAULT_ADIOS` stays off)
+   Local Kleaf `kernel_aarch64_config` validates all 43 config assertions with
+   these patches applied; full compile/KMI/device validation is still pending CI.
 
 ### Verified kABI inventory (6.1.196)
 
@@ -177,14 +190,18 @@ prefer `ANDROID_KABI_USE()`/`_ANDROID_KABI_REPLACE()`, document
 
 ### Deferred 6.1 ports (in order of likely value)
 
-- BBRv3 + PLB (needs 6.1 TCP backport; stock 6.1 uses BBRv1 for now)
-- NTSync (not upstream until 6.10)
-- BORE 7.0.0 (6.1 CFS adaptation), Reflex CPUFreq, ADIOS scheduler
-- Binder dbitmap, container security fixes (check if already in 6.1.196)
+- BORE 7.0.0 (6.1 CFS adaptation) and Reflex CPUFreq governor (neither is in
+  WildKernels' 6.1 patch set; their Sultan fair/PELT, rcu_unbound and
+  kernfs_stackbuf 6.1 patches are available if wanted separately)
+- Container security fixes (check if already fixed in 6.1.196)
 - clk global lookup, zstd/LZO/XZ/arm64-pgtables/CMA backports (verify which
   are already in 6.1.196 first)
 - 5.10 Vela-GKI uname branding (`VELA_GKI_RELEASE` setlocalversion hook) —
   6.1 builds keep the stock-shaped `6.1.196-android14-11-g<hash>` release
+
+Already present in stock 6.1 (no port needed): futex_waitv, MGLRU, POSIX MQ,
+binder dbitmap, FUSE-BPF code (left off), Android 17 QPR2 BPF helpers/bind
+flags (6.1 is >=5.15), and the existing `vm.max_map_count`/SYSVIPC ports.
 
 ### 6.1 constraints
 
