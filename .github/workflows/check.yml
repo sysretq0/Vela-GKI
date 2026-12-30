@@ -24,6 +24,14 @@ jobs:
     needs: static
     uses: ./.github/workflows/gki.yml
     with:
-      common_branch: android12-5.10-lts
+      gki_version: android12-5.10
       lto: full
+      fuse_bpf: false
+
+  build-6-1:
+    needs: static
+    uses: ./.github/workflows/gki.yml
+    with:
+      gki_version: android14-6.1
+      lto: thin
       fuse_bpf: false

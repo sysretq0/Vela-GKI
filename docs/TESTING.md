@@ -139,14 +139,45 @@ areas.
   compare burst latency, heat and battery, then test suspend/resume cycles
   and a reboot loop for SODs/regressions; `dmesg` must have no warnings/Oops.
 
-Note: `patches/` are statically checked to apply to 5.10.276 in series order
-(`git apply --check --whitespace=error-all`) in a scratch tree.
+Note: `patches/<version>/` are statically checked to apply to the pinned ACK
+commit in series order in a scratch tree.
 `scripts/preflight.sh` also runs `scripts/check-patch-hygiene.py`, which
 rejects added-line trailing whitespace, duplicate new-file creation,
 cross-patch Makefile source dependencies, and manual `__GENKSYMS__` guards
 without a `GENKSYMS-USE:` rationale in the matching `.msg`. The CI build
 (`workflow_dispatch` / `v*` tag) runs `scripts/preflight.sh`, checks every
-required `.config` option, validates all 7298 `android/abi_gki_aarch64.xml`
-symbols against `Module.symvers` with CRC matching (`scripts/check-kmi.py`),
-checks the kernel release string, and packages a pinned AnyKernel3 with a
-SHA-256 checksum. Device testing is still required before calling a build good.
+required `.config` option, validates all stock ABI symbols against
+`Module.symvers` with CRC matching (`scripts/check-kmi.py`; 7298 XML symbols
+on 5.10, 8933 STG symbols on 6.1), checks the kernel release string, and
+packages a pinned AnyKernel3 with a SHA-256 checksum. Device testing is still
+required before calling a build good.
+
+## 6.1 (`android14-6.1`) boot checklist
+
+Status: bootstrap + Kleaf `kernel_aarch64_config` and the STG KMI parser are
+validated locally; full compile/CI build and device test are pending.
+
+- `adb shell uname -r` reports `6.1.196-android14-11-g…` (KMI generation 11);
+  confirm it is not `*-maybe-dirty`.
+- Vendor modules: `lsmod` lists the stock vendor modules on a 6.1 device with
+  no `disagrees about version of symbol` errors; Wi-Fi/display/touch work.
+  Do not add/remove GKI `=m` modules unless `system_dlkm` is updated.
+- `dmesg | grep -iE 'avc|bpf|btf|stack'` has no new errors; `/sys/kernel/btf/vmlinux`
+  exists and is readable.
+- BBR/CAKE: `/proc/sys/net/ipv4/tcp_congestion_control` reports `bbr`;
+  `tc qdisc add dev <iface> root cake` loads; ipset/iptables/nft helper
+  options used by UFW/Fail2Ban work (`ipset create t hash:net`).
+- Droidspaces: `droidspaces check` passes PID/mount/UTS/IPC/user/net
+  namespaces, devtmpfs, macvlan, overlayfs, tmpfs ACL/xattr, IPv6 NAT;
+  `unshare -i`, `ipcmk -M`, `ipcs`, `unshare -n`, `unshare -p` work. POSIX MQ
+  is stock (`CONFIG_POSIX_MQUEUE=y`). SYSVIPC KABI: confirm module loading
+  stays clean (task_struct slot 6 used by `0010-sysvipc-single-slot.patch`;
+  slots 7-8 remain free).
+- `cat /proc/sys/vm/max_map_count` reports `1048576` (patch `0020`).
+- AnyKernel3 zip: flashing onto a 6.1 device is accepted
+  (`android14-11 OK`), flashing a 5.10 boot is refused unless `allow-any-6.1`
+  is present; recovery/flasher kernel is ignored (target boot inspected).
+- Boot/reboot loop and suspend/resume on the test device with stock
+  `system_dlkm` modules; capture `dmesg`, `logcat`, and ramoops on failure.
+- Boot-header v4 + `init_boot` device note: the zip patches `boot` only; keep
+  the stock `init_boot` and `vendor_boot` partitions unchanged.

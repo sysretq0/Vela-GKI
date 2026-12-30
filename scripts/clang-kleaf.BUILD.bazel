@@ -1,0 +1,33 @@
+package(default_visibility = ["//visibility:public"])
+
+# BUILD.bazel for the slim AOSP Clang toolchain that matches the older
+# Bazel/Kleaf used by 6.1 (main-kernel-build-2023). The BUILD.bazel shipped in
+# the current main-kernel clang archive uses Bazel 7+ py_runtime attributes
+# and private visibility, which breaks Kleaf's hermetic_tools rule.
+
+filegroup(
+    name = "binaries",
+    srcs = glob([
+        "bin/*",
+        "lib/*",
+    ]),
+)
+
+filegroup(
+    name = "includes",
+    srcs = glob([
+        "lib/clang/*/include/**",
+    ]),
+)
+
+# Special python3 for libclang and u-boot.
+py_runtime(
+    name = "python3",
+    files = glob([
+        "python3/**",
+        "lib/python3/site-packages/clang/**",
+    ]),
+    interpreter = "python3/bin/python3",
+    python_version = "PY3",
+    visibility = ["//visibility:public"],
+)

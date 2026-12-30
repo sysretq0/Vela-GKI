@@ -1,0 +1,3 @@
+0001-toolchain-clang-r639965.patch toolchain: use AOSP Clang r639965 for 6.1
+0010-sysvipc-single-slot.patch include/linux/sched.h: keep task_struct KABI when CONFIG_SYSVIPC=y with one slot
+0020-max-map-count-default.patch mm: make the default vm.max_map_count configurable

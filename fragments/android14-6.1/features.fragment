@@ -1,0 +1,11 @@
+# Vela 6.1 baseline extras.
+# BTF / BPF tracing stack
+CONFIG_DEBUG_INFO_BTF=y
+CONFIG_BPF_EVENTS=y
+CONFIG_KPROBE_EVENTS=y
+CONFIG_UPROBES=y
+CONFIG_UPROBE_EVENTS=y
+CONFIG_BPF_UNPRIV_DEFAULT_OFF=y
+
+# vm.max_map_count default for Wine/Proton/Winlator (patch 0020)
+CONFIG_MAX_MAP_COUNT_DEFAULT=1048576

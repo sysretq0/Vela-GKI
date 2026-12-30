@@ -118,3 +118,81 @@ Slot counts above come from the pinned ACK headers
   keep the layout size identical so `pahole`/offset checks stay clean.
 - **Keep `#else` reserve intact.** When a feature is config-gated, keep
   `ANDROID_KABI_RESERVE(n)` in the `#else` branch (see `0028`, `0145`, `0150`).
+
+Paths in the 5.10 sections above are now under `patches/android12-5.10/` and
+`fragments/android12-5.10/`; the version is selected with
+`GKI_VERSION=android12-5.10` (default).
+
+## 6.1 (`android14-6.1-lts`, 6.1.196, KMI generation 11)
+
+The 6.1 port starts minimal so the baseline build, STG KMI gate and device
+validation can land before feature backports. Validated locally against the
+pinned ACK commit (`f7576cf5aecb`) up to the Kleaf `kernel_aarch64_config`
+stage: base config + fragments apply cleanly and `check-config.sh` passes all
+28 assertions. Full build and device testing are pending CI.
+
+### Included baseline
+
+1. **Toolchain** — AOSP Clang `r639965`, NDK `r30` sysroot (API/triple stays
+   `aarch64-linux-android31`), achieved by patching
+   `common/build.config.constants` (`0001`) and the local `build/kernel`
+   workspace references (`workspace/kernel-build/0001-ndk-r30.patch`);
+   `bootstrap-gki.sh` generates `prebuilts/clang/host/linux-x86/kleaf/versions.bzl`
+   and a Bazel 6-compatible clang `BUILD.bazel`.
+2. **SYSVIPC KABI fix** — `0010-sysvipc-single-slot.patch`: `CONFIG_SYSVIPC`
+   would otherwise add `struct sysv_sem sysvsem` and `struct sysv_shm sysvshm`
+   in the middle of `task_struct`. Replace them with one heap-allocated
+   `struct sysvipc_state` pointed to by task_struct reserve slot 6
+   (`ANDROID_KABI_USE`), with a static state for `init_task` and kfree in
+   `free_task()`. This is the 6.1 port of the android12-5.10
+   `0150-sysvipc-single-slot.patch`, so slots 4, 5, 7 and 8 remain free.
+   `CONFIG_IPC_NS=y` depends on it.
+3. **Configurable `vm.max_map_count`** — `0020-max-map-count-default.patch`,
+   6.1 context port of the 5.10 patch; fragment sets 1048576.
+4. **Fragments** — `fragments/android14-6.1/{droidspaces,net,features}.fragment`:
+   Droidspaces config (`SYSVIPC`, `IPC_NS`, `PID_NS`, `USER_NS`, `DEVTMPFS`,
+   `MACVLAN`, `TMPFS_XATTR`, `TMPFS_POSIX_ACL`, netfilter/ipset helpers),
+   BBRv1 + CAKE + WireGuard, BTF/BPF tracing, `BPF_UNPRIV_DEFAULT_OFF`.
+   POSIX_MQUEUE, MGLRU (`LRU_GEN`), OVERLAY_FS and BINFMT_MISC are already
+   enabled in the stock 6.1 `gki_defconfig`.
+
+### Verified kABI inventory (6.1.196)
+
+Only the structs touched by the baseline were audited:
+
+| Struct | Total | Allocated | Free |
+|---|---|---|---|
+| `task_struct` | 8 slots | **1** (`saved_state`), **2** (`dmabuf_info`), **3** (`user_dumpable`), **6** (`0010` SYSVIPC pointer) | **4, 5, 7, 8** |
+| `user_struct` | 2 slots | none in stock 6.1 | **1, 2** |
+
+`mm_struct`, `file`, `inode`, `super_block`, `address_space`,
+`vm_area_struct`, `sched_entity`, `sched_rt_entity`, `rq`, `root_domain`,
+`task_group` still need an explicit header audit before any 6.1 backport that
+uses their reserve slots (stock 6.1 headers show `mm_struct` has 4 reserves
+and `file`/`inode` 2 each, but the stock allocation state must be checked on
+the pinned revision). Same rules as 5.10 apply: one patch/one slot update,
+prefer `ANDROID_KABI_USE()`/`_ANDROID_KABI_REPLACE()`, document
+`GENKSYMS-USE:` in the `.msg`, and pass `check-kmi.py` against
+`android/abi_gki_aarch64.stg`.
+
+### Deferred 6.1 ports (in order of likely value)
+
+- BBRv3 + PLB (needs 6.1 TCP backport; stock 6.1 uses BBRv1 for now)
+- NTSync (not upstream until 6.10)
+- BORE 7.0.0 (6.1 CFS adaptation), Reflex CPUFreq, ADIOS scheduler
+- Binder dbitmap, container security fixes (check if already in 6.1.196)
+- clk global lookup, zstd/LZO/XZ/arm64-pgtables/CMA backports (verify which
+  are already in 6.1.196 first)
+- 5.10 Vela-GKI uname branding (`VELA_GKI_RELEASE` setlocalversion hook) —
+  6.1 builds keep the stock-shaped `6.1.196-android14-11-g<hash>` release
+
+### 6.1 constraints
+
+- Android 14+ devices put GKI modules in `system_dlkm`; the AnyKernel3 zip
+  ships `boot` only. Do not change the set of `=m` GKI modules in the 6.1
+  fragment unless `system_dlkm` is also shipped, and keep `CONFIG_MODULE_SIG`
+  stock (`gki_defconfig` enables it).
+- `build.config`/Kleaf require `--config=stamp` plus `--repo_manifest` to emit
+  `-android14-11`; `scripts/build-gki.sh` supplies both.
+- Host `rsync` is a Kleaf hermetic-tools host dependency (GitHub runners and
+  the CI apt step provide it; local setups need it installed).

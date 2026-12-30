@@ -1,0 +1,18 @@
+diff --git a/_setup_env.sh b/_setup_env.sh
+--- a/_setup_env.sh
++++ b/_setup_env.sh
+@@ -118,3 +118,3 @@
+ if [[ -n "${NDK_TRIPLE}" ]]; then
+-  NDK_DIR=${ROOT_DIR}/prebuilts/ndk-r23
++  NDK_DIR=${ROOT_DIR}/prebuilts/ndk-r30
+   if [[ ! -d "${NDK_DIR}" ]]; then
+diff --git a/kleaf/workspace.bzl b/kleaf/workspace.bzl
+--- a/kleaf/workspace.bzl
++++ b/kleaf/workspace.bzl
+@@ -73,5 +73,5 @@
+     native.new_local_repository(
+         name = "prebuilt_ndk",
+-        path = "prebuilts/ndk-r23",
++        path = "prebuilts/ndk-r30",
+         build_file = "build/kernel/kleaf/ndk.BUILD",
+     )

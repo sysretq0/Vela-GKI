@@ -1,25 +1,34 @@
-name: Vela-GKI 5.10 build (Clang 24)
+name: Vela-GKI build (5.10 legacy / 6.1 Kleaf)
 
 on:
   workflow_call:
     inputs:
+      gki_version:
+        description: 'Kernel version descriptor (versions/*.conf)'
+        default: 'android12-5.10'
+        type: string
       common_branch:
-        description: 'kernel/common branch/tag'
-        default: 'android12-5.10-lts'
+        description: 'kernel/common branch/tag override (default from descriptor)'
+        default: ''
         type: string
       lto:
         description: 'LTO mode'
         default: 'thin'
         type: string
       fuse_bpf:
-        description: 'Compile-test CONFIG_FUSE_BPF=y (do not ship the result)'
+        description: 'Compile-test CONFIG_FUSE_BPF=y (5.10 only, do not ship)'
         default: false
         type: boolean
   workflow_dispatch:
     inputs:
+      gki_version:
+        description: 'Kernel version'
+        default: 'android12-5.10'
+        type: choice
+        options: [android12-5.10, android14-6.1]
       common_branch:
-        description: 'kernel/common branch/tag'
-        default: 'android12-5.10-lts'
+        description: 'kernel/common branch/tag override (default from descriptor)'
+        default: ''
         type: string
       lto:
         description: 'LTO mode'
@@ -27,7 +36,7 @@ on:
         type: choice
         options: [thin, none, full]
       fuse_bpf:
-        description: 'Compile-test CONFIG_FUSE_BPF=y (do not ship the result)'
+        description: 'Compile-test CONFIG_FUSE_BPF=y (5.10 only, do not ship)'
         default: false
         type: boolean
   push:
@@ -41,7 +50,8 @@ permissions:
 env:
   CLANG_VERSION: r639965
   TOOLS_REV: master-kernel-build-2021
-  COMMON_BRANCH: ${{ inputs.common_branch || 'android12-5.10-lts' }}
+  GKI_VERSION: ${{ inputs.gki_version || 'android12-5.10' }}
+  COMMON_BRANCH: ${{ inputs.common_branch }}
   AK3_SHA: e1e9dce98430c5c6f231f7094a8c7f4ecaf50948
   DWARVES_SHA: 1f2805b6eef104df3125143c949b391f6122e5b9
 
@@ -55,11 +65,28 @@ jobs:
       - name: Preflight checks
         run: bash scripts/preflight.sh
 
+      - name: Validate inputs
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.fuse_bpf }}" = "true" ] && [ "$GKI_VERSION" != "android12-5.10" ]; then
+            echo "ERROR: fuse_bpf compile test is only supported for android12-5.10" >&2
+            exit 1
+          fi
+
       - name: Install host packages
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq rsync bison flex libelf-dev libssl-dev \
-            ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev
+            ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev openssl python3 zip unzip
+
+      - name: Free disk space for Kleaf (6.1)
+        if: env.GKI_VERSION == 'android14-6.1'
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h
 
       - name: Configure zram + swap for LTO full
         if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.lto == 'full' }}
@@ -121,6 +148,7 @@ jobs:
 
       - name: Restore pinned prebuilt tools cache
         id: tools-cache
+        if: env.GKI_VERSION == 'android12-5.10'
         uses: actions/cache/restore@v6
         with:
           path: |
@@ -139,6 +167,7 @@ jobs:
 
       - name: Restore ccache
         id: ccache-restore
+        if: env.GKI_VERSION == 'android12-5.10'
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
@@ -148,6 +177,7 @@ jobs:
             ccache-gki-${{ runner.os }}-
 
       - name: Configure ccache
+        if: env.GKI_VERSION == 'android12-5.10'
         run: |
           mkdir -p ~/.cache/ccache
           ccache --set-config=max_size=2.0G
@@ -165,17 +195,18 @@ jobs:
           key: pahole-1.31-${{ runner.os }}
 
       - name: Enable CONFIG_FUSE_BPF (compile test only)
-        if: inputs.fuse_bpf
-        run: sed -i 's/^# CONFIG_FUSE_BPF is not set$/CONFIG_FUSE_BPF=y/' btf.fragment
+        if: inputs.fuse_bpf && env.GKI_VERSION == 'android12-5.10'
+        run: sed -i 's/^# CONFIG_FUSE_BPF is not set$/CONFIG_FUSE_BPF=y/' fragments/android12-5.10/btf.fragment
 
       - name: Bootstrap (depth-1 clones, no repo sync)
         env:
+          GKI_VERSION: ${{ env.GKI_VERSION }}
           COMMON_BRANCH: ${{ env.COMMON_BRANCH }}
           CLANG_VERSION: ${{ env.CLANG_VERSION }}
         run: ./bootstrap-gki.sh
 
       - name: Save pinned prebuilt tools cache
-        if: steps.tools-cache.outputs.cache-hit != 'true'
+        if: env.GKI_VERSION == 'android12-5.10' && steps.tools-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
@@ -186,7 +217,7 @@ jobs:
           key: gki-tools-${{ env.TOOLS_REV }}-v1
 
       - name: Build pahole 1.31 (needed for BTF on 5.10)
-        if: steps.pahole-cache.outputs.cache-hit != 'true'
+        if: env.GKI_VERSION == 'android12-5.10' && steps.pahole-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p "$HOME/dwarves"
@@ -200,6 +231,7 @@ jobs:
           cp -a "$HOME/dwarves/build"/libdwarves*.so* "$HOME/pahole/lib/"
 
       - name: Install pahole wrapper
+        if: env.GKI_VERSION == 'android12-5.10'
         run: |
           rm -f build/build-tools/path/linux-x86/pahole
           {
@@ -210,7 +242,7 @@ jobs:
           build/build-tools/path/linux-x86/pahole --version
 
       - name: Save pahole cache
-        if: steps.pahole-cache.outputs.cache-hit != 'true'
+        if: env.GKI_VERSION == 'android12-5.10' && steps.pahole-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/pahole
@@ -223,63 +255,29 @@ jobs:
           path: toolchain/clang-${{ env.CLANG_VERSION }}
           key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-${{ runner.os }}
 
-      # Hermetic build.sh: pinned prebuilts from the depth-1 clones, clang 24
-      # from gki-local.config. rsync shim keeps the host_tools symlink happy.
+      # Version-aware build: 5.10 uses Hermetic build.sh (clang 24 from
+      # gki-local.config); 6.1 uses Kleaf (tools/bazel + vela_defconfig.fragment).
       - name: Build GKI
         id: compile-kernel
         env:
           CCACHE_BASEDIR: ${{ github.workspace }}
           CCACHE_NOHASHDIR: "true"
+          GKI_VERSION: ${{ env.GKI_VERSION }}
+          LTO: ${{ startsWith(github.ref, 'refs/tags/v') && 'full' || inputs.lto || 'thin' }}
+          CCACHE: ${{ env.GKI_VERSION == 'android12-5.10' && '1' || '0' }}
           VELA_GKI_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
-        run: |
-          BUILD_CONFIG_FRAGMENTS=gki-local.config \
-          BUILD_CONFIG=common/build.config.gki.aarch64 \
-          LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'full' || inputs.lto || 'thin' }} \
-          SKIP_VENDOR_BOOT=1 \
-          SKIP_EXT_MODULES=1 \
-          SKIP_CP_KERNEL_HDR=1 \
-          build/build.sh -j"$(nproc)" \
-            "CC=ccache clang" \
-            "HOSTCC=ccache clang" \
-            "HOSTCXX=ccache clang++"
+        run: ./scripts/build-gki.sh
 
       - name: Verify config, KMI and artifacts
-        run: |
-          set -euo pipefail
-          bash scripts/check-config.sh \
-            out/android12-5.10/common/.config "${{ inputs.fuse_bpf }}"
-          SYMVERS="$(find out -type f -name Module.symvers -print -quit)"
-          if [ -z "$SYMVERS" ]; then
-            SYMVERS="$(find out -type f -name vmlinux.symvers -print -quit)"
-          fi
-          [ -n "$SYMVERS" ] || { echo "ERROR: no Module.symvers/vmlinux.symvers found" >&2; exit 1; }
-          echo "KMI symbols: $SYMVERS"
-          python3 scripts/check-kmi.py common/android/abi_gki_aarch64.xml "$SYMVERS"
-          test -s out/android12-5.10/common/vmlinux
-          test -s out/android12-5.10/dist/Image
-          KREL="$(cat out/android12-5.10/common/include/config/kernel.release)"
-          echo "kernel.release: $KREL"
-          case "$KREL" in
-            5.10.*-android12-9*) ;;
-            *) echo "ERROR: unexpected kernel release: $KREL" >&2; exit 1 ;;
-          esac
-          case "$KREL" in
-            *-dirty*) echo "ERROR: dirty kernel release: $KREL" >&2; exit 1 ;;
-          esac
-          NM="$PWD/toolchain/clang-r639965/bin/llvm-nm"
-          OD="$PWD/toolchain/clang-r639965/bin/llvm-objdump"
-          "$NM" out/android12-5.10/common/vmlinux | grep -E ' [A-Za-z] __stack_chk_guard$' >/dev/null
-          "$OD" -h out/android12-5.10/common/vmlinux | grep -F '.BTF ' >/dev/null
+        run: GKI_VERSION="$GKI_VERSION" bash scripts/verify-build.sh "${{ inputs.fuse_bpf }}"
 
       - name: Export kernel release (uname -r)
         run: |
           set -euo pipefail
-          cp out/android12-5.10/common/include/config/kernel.release \
-            out/android12-5.10/dist/kernel.release
-          cat out/android12-5.10/dist/kernel.release
+          cat "out/${{ env.GKI_VERSION }}/dist/kernel.release"
 
       - name: ccache statistics
-        if: always()
+        if: always() && env.GKI_VERSION == 'android12-5.10'
         run: |
           ccache --show-stats -v | tee ccache-stats.txt
           {
@@ -290,14 +288,14 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Save ccache
-        if: always() && steps.ccache-restore.outputs.cache-hit != 'true'
+        if: always() && env.GKI_VERSION == 'android12-5.10' && steps.ccache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
           key: ccache-gki-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
 
       - name: Prune stale ccache entries (keep 2 newest per branch)
-        if: ${{ (success() || failure()) && steps.compile-kernel.outcome == 'success' }}
+        if: ${{ (success() || failure()) && steps.compile-kernel.outcome == 'success' && env.GKI_VERSION == 'android12-5.10' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -312,8 +310,8 @@ jobs:
       - name: Upload dist
         uses: actions/upload-artifact@v6
         with:
-          name: Vela-GKI-${{ env.COMMON_BRANCH }}-dist
-          path: out/android12-5.10/dist
+          name: Vela-GKI-${{ env.GKI_VERSION }}-dist
+          path: out/${{ env.GKI_VERSION }}/dist
           if-no-files-found: error
 
       - name: Package AnyKernel3
@@ -326,11 +324,11 @@ jobs:
           rm -rf "$RUNNER_TEMP/ak3/banner"
           test -f "$RUNNER_TEMP/ak3/tools/ak3-core.sh"
           test -f "$RUNNER_TEMP/ak3/META-INF/com/google/android/update-binary"
-          cp anykernel.sh "$RUNNER_TEMP/ak3/anykernel.sh"
-          cp out/android12-5.10/dist/Image "$RUNNER_TEMP/ak3/Image"
+          cp "anykernel/${GKI_VERSION}.sh" "$RUNNER_TEMP/ak3/anykernel.sh"
+          cp "out/${GKI_VERSION}/dist/Image" "$RUNNER_TEMP/ak3/Image"
           chmod +x "$RUNNER_TEMP/ak3/anykernel.sh" "$RUNNER_TEMP/ak3/META-INF/com/google/android/update-binary"
-          (cd "$RUNNER_TEMP/ak3" && zip -qr9 "$GITHUB_WORKSPACE/Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip" .)
-          ZIP="Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip"
+          (cd "$RUNNER_TEMP/ak3" && zip -qr9 "$GITHUB_WORKSPACE/Vela-GKI-${GKI_VERSION}-AnyKernel3.zip" .)
+          ZIP="Vela-GKI-${GKI_VERSION}-AnyKernel3.zip"
           test -s "$ZIP"
           unzip -l "$ZIP" | grep -q ' anykernel.sh$'
           unzip -l "$ZIP" | grep -q ' Image$'
@@ -342,10 +340,10 @@ jobs:
         if: ${{ !inputs.fuse_bpf }}
         uses: actions/upload-artifact@v6
         with:
-          name: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
+          name: Vela-GKI-${{ env.GKI_VERSION }}-AnyKernel3
           path: |
-            Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip
-            Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3.zip.sha256
+            Vela-GKI-${{ env.GKI_VERSION }}-AnyKernel3.zip
+            Vela-GKI-${{ env.GKI_VERSION }}-AnyKernel3.zip.sha256
           if-no-files-found: error
 
   release:
@@ -362,13 +360,13 @@ jobs:
       - name: Download dist artifact
         uses: actions/download-artifact@v6
         with:
-          name: Vela-GKI-${{ env.COMMON_BRANCH }}-dist
+          name: Vela-GKI-${{ env.GKI_VERSION }}-dist
           path: dist
 
       - name: Download AnyKernel3 artifact
         uses: actions/download-artifact@v6
         with:
-          name: Vela-GKI-${{ env.COMMON_BRANCH }}-AnyKernel3
+          name: Vela-GKI-${{ env.GKI_VERSION }}-AnyKernel3
           path: ak3zip
 
       - name: Prepare release assets
@@ -376,9 +374,9 @@ jobs:
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           KREL="$(cat dist/kernel.release)"
-          (cd ak3zip && sha256sum -c "Vela-GKI-${COMMON_BRANCH}-AnyKernel3.zip.sha256")
+          (cd ak3zip && sha256sum -c "Vela-GKI-${GKI_VERSION}-AnyKernel3.zip.sha256")
           mkdir -p release
-          cp "ak3zip/Vela-GKI-${COMMON_BRANCH}-AnyKernel3.zip" "release/Vela-GKI-${TAG}-AnyKernel3.zip"
+          cp "ak3zip/Vela-GKI-${GKI_VERSION}-AnyKernel3.zip" "release/Vela-GKI-${TAG}-AnyKernel3.zip"
           NOTES="${RUNNER_TEMP}/NOTES.md"
           sed -e "s|@TAG@|${TAG}|g" \
               -e "s|@KREL@|${KREL}|g" \

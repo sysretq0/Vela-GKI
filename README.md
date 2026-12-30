@@ -1,109 +1,163 @@
-# Vela-GKI 5.10
+# Vela-GKI (5.10 legacy + 6.1 Kleaf)
 
-A generic GKI 2.0 kernel for Android devices running a 5.10 kernel, built from
-[Android Common Kernel](https://android.googlesource.com/kernel/common/)
-`android12-5.10-lts` with Clang 24 and the BPF/BTF stack enabled.
+A generic GKI 2.0 kernel for Android devices, built from the
+[Android Common Kernel](https://android.googlesource.com/kernel/common/) and
+packaged with AnyKernel3. It keeps the stock GKI KMI and is flashed over the
+stock boot partition without touching vendor modules or the vendor_boot image.
 
-The kernel keeps the stock GKI KMI and is packaged with AnyKernel3, so it can
-be flashed over the stock boot partition of a compatible device without
-touching vendor modules or the vendor_boot image.
+Two ACK bases are supported from one repo and one shallow-clone bootstrap:
 
-## Device status
+| `GKI_VERSION` | ACK branch | Base | Backend | Clang | NDK | KMI | ABI file | Output |
+|---|---|---|---|---|---|---|---|---|
+| `android12-5.10` (default) | `android12-5.10-lts` | 5.10.276 | `build/build.sh` | r639965 (24.0.1) | — | gen 9 | `abi_gki_aarch64.xml` | `out/android12-5.10/dist` |
+| `android14-6.1` | `android14-6.1-lts` | 6.1.196 | Kleaf (`tools/bazel`) | r639965 (24.0.1) | r30 sysroot | gen 11 | `abi_gki_aarch64.stg` | `out/android14-6.1/dist` |
 
-The latest build (2026-12-29) including the filesystem backports, BORE 7.0.0,
-`futex_waitv`, POSIX message queues, single-slot SYSVIPC and the Droidspaces
-configuration boots successfully to the home screen on device. Device-tested
-results: BBRv3 worked great, Droidspaces worked, Android 17 QPR2 BPF
-compatibility worked, MGLRU worked well, and the clk global lookup made boot
-noticeably faster. BORE 7.0.0 tested poorly (higher heat) and is now compiled
-in but disabled by default. Reflex 0.4.0 was tested on device by the
+`android14-6.1` is new: its bootstrap, Kleaf workspace, fragment merge and KMI
+checker are validated locally through the Kleaf `kernel_aarch64_config` stage.
+The full 6.1 kernel compile and on-device boot test are pending CI/device
+validation.
+
+## Device status (5.10)
+
+The latest 5.10 build (2026-12-29) including the filesystem backports,
+BORE 7.0.0, `futex_waitv`, POSIX message queues, single-slot SYSVIPC and the
+Droidspaces configuration boots successfully to the home screen on device.
+Device-tested results: BBRv3 worked great, Droidspaces worked, Android 17 QPR2
+BPF compatibility worked, MGLRU worked well, and the clk global lookup made
+boot noticeably faster. BORE 7.0.0 tested poorly (higher heat) and is now
+compiled in but disabled by default. Reflex 0.4.0 was tested on device by the
 maintainer. The post-v2.2.0 patch/CI cleanup commits are statically checked
 only; their build/device retest is pending. See `docs/TESTING.md` for the
 remaining matrix.
 
 ## Features
 
-- Linux 5.10.276 Android Common Kernel (`android12-5.10-lts`, KMI generation 9)
-- Built with AOSP Clang 24.0.1 (`r639965`); ThinLTO for manual builds, full LTO for tagged releases
+### 5.10 (`android12-5.10`)
+
+- Linux 5.10.276 ACK (`android12-5.10-lts`, KMI generation 9), ThinLTO for
+  manual builds / full LTO for tagged releases
 - BPF/BTF stack: `CONFIG_DEBUG_INFO_BTF`, BPF events, kprobe/uprobe events
 - Android 17 QPR2 (and 16 QPR2) BPF compatibility: 5.15 netns-cookie and
-  bind-flag helper backports plus a loader-only 5.15 `uname` override, so
-  a stock QPR2 ROM boots on 5.10 (see `docs/ANDROID17-QPR2-BPF.md`)
+  bind-flag helper backports plus a loader-only 5.15 `uname` override
 - BBRv3 + PLB congestion control by default; CAKE, ipset and netfilter helpers
 - NTSync (`/dev/ntsync`) built in for Wine/Proton/Box64/FEX
-- MGLRU reclaim backport (enabled by default; see `docs/MGLRU.md` for scope and limitations)
-- Post-5.10.276 filesystem correctness/security backports (ext4, f2fs, FUSE, overlayfs, VFS/namei/proc, fscrypt)
-- BORE 7.0.0 scheduler backport for CFS (burst-oriented responsiveness; compiled in but disabled by default after device testing showed higher heat; `echo 1 > /proc/sys/kernel/sched_bore` enables it; see `docs/BORE.md`)
-- `futex_waitv()` syscall (449) for Wine/Proton/Box64 multi-futex waits
-- POSIX message queues, System V IPC and IPC namespaces, enabled using one `user_struct` KABI slot and one `task_struct` KABI slot
-- Droidspaces-ready kernel configuration: PID/UTS/IPC/NET/user namespaces, devtmpfs, macvlan, IPv6 NAT, UFW/Fail2Ban netfilter options and tmpfs ACL/xattr (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off because they break GKI kABI)
-- Configurable default `vm.max_map_count` (1048576 in `features.fragment`) for Wine/Proton/Winlator
-- ADIOS 4.0.0-rc1 (Adaptive Deadline I/O Scheduler) built in, opt-in per device (`echo adios > /sys/block/<dev>/queue/scheduler`); default scheduler unchanged
-- Reflex CPUFreq governor 0.4.0 (5.10 backport) built in, selectable via `scaling_governor` (`reflex`); default governor remains schedutil (S666LN DT selects reflex)
-- Binder descriptor bitmap lookup (upstream `15d9da3f818c`), bitmap kept in `binder_proc_ext` so `binder_proc` KMI layout is unchanged
-- Container security backports: overlayfs cross-sb copy check (CVE-2026-68448), cpuset v2-mode race (CVE-2026-98972), nfnetlink_log/nf_log pre_exit teardown (CVE-2026-93288)
-- CMA reclaim: skip MIGRATE_CMA pages in classic reclaim when the context
-  cannot use them (MGLRU path already covered by the MGLRU backport; patch 0090)
-- Zstd 1.5.7 (upstream split-layout import) with the kernel `zstd_*` API;
-  f2fs/squashfs/incfs/pstore/btrfs/crypto consumers updated (no KMI symbol
-  touched; see `docs/BACKPORT-CANDIDATES.md`)
-- LZO safe compressor (CVE-2025-38068) for crypto lzo/lzo-rle
-- XZ ARM64 BCJ filter decoder (`CONFIG_XZ_DEC_ARM64`)
-- arm64 page-table population batching (single fixmap per table, deferred
-  DSB/ISB) for faster early boot
-- clk global lookup hashtable (replaces tree walk in `clk_core_lookup()`;
-  faster clk registration/boot on clock-heavy SoCs; internal to `clk.c`)
-- FUSE-BPF (`CONFIG_FUSE_BPF`) backported to 5.10 but disabled by default
-- Strict GKI KMI symbol check passing on every build
+- MGLRU reclaim backport; post-5.10.276 filesystem correctness/security fixes
+- BORE 7.0.0 scheduler (compiled in, off by default after heat testing)
+- `futex_waitv()`, POSIX message queues, System V IPC and IPC namespaces
+- Droidspaces-ready configuration (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off
+  because they break GKI kABI), configurable `vm.max_map_count`
+- ADIOS I/O scheduler (opt-in), Reflex CPUFreq governor (opt-in)
+- Binder descriptor bitmap lookup, container security backports
+- Zstd 1.5.7, LZO safe compressor, XZ ARM64 BCJ decoder, arm64 page-table
+  batching, clk global lookup, FUSE-BPF (disabled by default)
 - Flashable AnyKernel3 zip (slot-aware, keeps boot ramdisk)
+
+### 6.1 baseline (`android14-6.1`)
+
+- Linux 6.1.196 ACK (`android14-6.1-lts`, KMI generation 11), built with Kleaf
+  and AOSP Clang r639965 + NDK r30 sysroot (pruned prebuilt checkouts)
+- Stock BPF/BTF, MGLRU (`LRU_GEN`), POSIX MQ, BBRv1 + CAKE, WireGuard,
+  overlayfs, BTF root, full netfilter/ipset/CAKE helper set
+- Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
+  ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
+  (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
+  stay free)
+- Configurable `vm.max_map_count` (1M default), stock KMI checked against the
+  STG definition (`android/abi_gki_aarch64.stg`)
+- Same AnyKernel3 flow (`anykernel/android14-6.1.sh`), slot-aware boot install
+
+Not yet ported to 6.1 (keep the 6.1 series minimal until each is rebased and
+device-tested): BBRv3, NTSync, BORE, Reflex, ADIOS, binder dbitmap, container
+security backports, clk hashtable, zstd/LZO/XZ/arm64-mm/CMA backports, and the
+5.10 uname/branding patches. Futex_waitv and MGLRU are already upstream in 6.1.
+See `docs/ROADMAP.md`.
 
 ## Requirements
 
-- An unlocked device running a 5.10 GKI kernel
+- An unlocked device running a compatible GKI kernel (5.10 for the 5.10 build,
+  6.1 for the 6.1 build)
 - A custom recovery or Kernel Flasher for zip installation
+- For 6.1 builds: host `rsync` on `PATH` (Kleaf hermetic tools use it)
 - Back up your stock `boot` image before flashing
 
 ## Installation
 
-1. Download `Vela-GKI-<version>-AnyKernel3.zip`.
-2. Flash it with Kernel Flasher, TWRP, or Lineage recovery.
+1. Download `Vela-GKI-<version>-AnyKernel3.zip` for your kernel series.
+2. Flash it with Kernel Flasher, TWRP, or Lineage recovery. The zip refuses to
+   flash onto a mismatched target kernel series/KMI unless you add
+   `allow-any-5.10` / `allow-any-6.1` to the zip.
 3. Reboot. If the device does not boot, restore your stock `boot` image.
 
 ## Building
 
-```bash
-./bootstrap-gki.sh
+One bootstrap for both backends (depth-1 git clones, no `repo sync`):
 
-export PATH="$PWD/shim:$PATH"
-BUILD_CONFIG_FRAGMENTS=gki-local.config \
-BUILD_CONFIG=common/build.config.gki.aarch64 \
-LTO=thin SKIP_VENDOR_BOOT=1 SKIP_EXT_MODULES=1 \
-build/build.sh -j"$(nproc)"
+```bash
+# 5.10 (default): shallow clones + pruned Clang, build/build.sh backend
+./bootstrap-gki.sh
+GKI_VERSION=android12-5.10 ./scripts/build-gki.sh
+
+# 6.1: shallow clones of the Kleaf workspace subset + pruned Clang + NDK r30
+GKI_VERSION=android14-6.1 ./bootstrap-gki.sh
+GKI_VERSION=android14-6.1 LTO=thin ./scripts/build-gki.sh
+GKI_VERSION=android14-6.1 ./scripts/verify-build.sh
 ```
 
-Artifacts are written to `out/android12-5.10/dist/`.
+Build artifacts are staged in `out/<GKI_VERSION>/{common,dist}` (Image, vmlinux,
+System.map, Module.symvers, kernel.release, `.config`). `scripts/verify-build.sh`
+runs config assertions, the KMI check (XML on 5.10, STG on 6.1), the kernel
+release check and BTF verification.
 
-`bootstrap-gki.sh` downloads only the repositories the build needs, fetches
-AOSP Clang (`CLANG_VERSION`, default `r639965`), applies `patches/` to
-`kernel/common` as commits, and writes `gki-local.config`.
+Useful options:
 
-BTF generation needs pahole 1.26 or newer (1.31 recommended). The GitHub
-Actions workflow builds it automatically and packages the AnyKernel3 zip; a
-local build needs a newer pahole on `PATH` and skipped BTF kinds for 5.10
-(`--skip_encoding_btf_enum64 --skip_encoding_btf_decl_tag --skip_encoding_btf_type_tag`).
+- `GKI_VERSION=android14-6.1 ./bootstrap-gki.sh --clean` removes the cloned
+  workspace and `out/` to reclaim disk space.
+- `GKI_WORK_DIR=/path/to/scratch` keeps cloned sources out of the git checkout;
+  default is the repo root.
+- `LTO=none|thin|full` selects the LTO mode (`full` is used for tagged release
+  builds; 5.10's raw `build/build.sh` flow still works via `gki-local.config`).
+- `SOURCE_DATE_EPOCH` is honoured by Kleaf via `common/workspace_status.json`.
+- `COMMON_BRANCH` / `COMMON_REV` override the descriptor defaults.
+
+The 6.1 bootstrap clones the minimal set of manifest projects (common,
+build/kernel with manifest linkfiles, build/bazel_common_rules, external
+bazel-skylib/stardoc/absl-py, kernel/configs, and the needed prebuilt toolchains)
+instead of a full `repo sync`, and restores the small clang runtime pieces
+(host x86_64 + target aarch64 NDK builtins) that the slim Clang prune removes.
+Kleaf uses `--config=stamp` with a minimal `vela-manifest.xml` so the kernel
+release keeps the stock `-android14-11` KMI suffix.
+
+`bootstrap-gki.sh` fetches AOSP Clang (`CLANG_VERSION`, default `r639965`),
+applies each version's `patches/<version>/series` to `common` as commits, and
+writes `gki-local.config` (5.10) or `common/vela_defconfig.fragment` (6.1).
+
+BTF generation on 5.10 needs pahole 1.26 or newer (1.31 recommended); the
+GitHub Actions workflow builds it automatically and packages the AnyKernel3
+zip. On 6.1 Kleaf uses its pinned hermetic pahole (v1.23), which is the
+version paired with the 6.1 build branch.
 
 ## Layout
 
 ```
-bootstrap-gki.sh     source + toolchain bootstrap
-btf.fragment         BPF/BTF kernel config fragment
-features.fragment    NTSync / MGLRU kernel config fragment
-net.fragment         BBRv3 / CAKE / netfilter config fragment
-gki-local.config     build.sh overrides (clang pin, config merge)
-patches/             kernel patches applied by bootstrap (+ .msg per patch, series)
-docs/                feature/testing/KMI notes (see below)
-anykernel.sh         AnyKernel3 install script
-.github/workflows/   CI build + AnyKernel3 packaging
+bootstrap-gki.sh           shallow-clone source + toolchain bootstrap
+versions/*.conf            per-version descriptor (branch, pin, clang, KMI, ABI)
+fragments/<version>/       Kconfig fragments merged after gki_defconfig
+patches/<version>/         patch series (+ .msg per patch) applied to common
+patches/<version>/workspace/  local patches for build/workspace repos (6.1 NDK)
+scripts/gki-common.sh      version loading + workspace paths
+scripts/build-gki.sh       legacy build.sh / Kleaf build dispatcher + staging
+scripts/verify-build.sh    config + KMI + release + BTF verification
+scripts/check-config.sh    config assertions (per-version list)
+scripts/config-assertions/ per-version expected .config lines
+scripts/check-kmi.py       XML (5.10) / STG (6.1) KMI CRC checker
+scripts/check-patches.sh   patch series hygiene
+scripts/check-patch-hygiene.py
+scripts/preflight.sh       cheap pre-build checks
+scripts/setup-google-clang.sh  pruned AOSP Clang fetch
+scripts/clang-kleaf.BUILD.bazel  Bazel 6-compatible clang package BUILD
+anykernel/<version>.sh     AnyKernel3 install script per kernel series
+.github/workflows/         CI: 5.10 full LTO + 6.1 Kleaf builds
+docs/                      feature/testing/KMI notes
 ```
 
 Docs: `docs/ANDROID17-QPR2-BPF.md` (QPR2 BPF gate/backports),
@@ -126,9 +180,11 @@ inventory), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
 - [lifeats666ln/kernel_common-5.10](https://github.com/lifeats666ln/kernel_common-5.10)
   for the MGLRU ABI-restoration commits and post-5.10.276 filesystem fixes for `android12-5.10`
 - [WildKernels/kernel_patches](https://github.com/WildKernels/kernel_patches)
-  for the BBRv3 and NTSync 5.10 backports
+  for the BBRv3 and NTSync 5.10 backports and the 6.1 Kleaf build template reference
+- [Droidspaces-OSS](https://github.com/ravindu644/Droidspaces-OSS) for the
+  6.1 SYSVIPC task_struct KABI approach (nullptr-t-oss, GKI below-6.12 fix)
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) and the
-  [WildKernels GKI template](https://github.com/WildKernels/AnyKernel3)
+  [WildKernels GKI template](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
 - FUSE-BPF 5.10 backport and BTF build fixes from
   [WildKernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
 - [firelzrd/bore-scheduler](https://github.com/firelzrd/bore-scheduler) — BORE 7.0.0 by Masahito Suzuki;
@@ -136,7 +192,7 @@ inventory), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
   [riza220201/itel-rs4-kernel](https://github.com/riza220201/itel-rs4-kernel)
 - `futex_waitv()` by André Almeida (Collabora); SysV IPC/POSIX MQ KABI
   adaptations for android12-5.10
-- AOSP Clang prebuilts
+- AOSP Clang / NDK prebuilts
 
 ## License
 
