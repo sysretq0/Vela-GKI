@@ -149,6 +149,18 @@ jobs:
             prebuilts
           key: gki-tools-${{ env.TOOLS_REV }}-v1
 
+      - name: Restore pinned Kleaf tools cache (6.1)
+        id: kleaf-tools-cache
+        if: env.GKI_VERSION == 'android14-6.1'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            build
+            kernel
+            external
+            prebuilts
+          key: gki-6.1-tools-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ hashFiles('versions/android14-6.1.conf', 'patches/android14-6.1/workspace/kernel-build/*') }}
+
       - name: Restore slim AOSP Clang cache
         id: clang-cache
         uses: actions/cache/restore@v6
@@ -206,6 +218,17 @@ jobs:
             tools/mkbootimg
             prebuilts
           key: gki-tools-${{ env.TOOLS_REV }}-v1
+
+      - name: Save pinned Kleaf tools cache (6.1)
+        if: env.GKI_VERSION == 'android14-6.1' && steps.kleaf-tools-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            build
+            kernel
+            external
+            prebuilts
+          key: gki-6.1-tools-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ hashFiles('versions/android14-6.1.conf', 'patches/android14-6.1/workspace/kernel-build/*') }}
 
       - name: Build pahole 1.31 (needed for BTF on 5.10)
         if: env.GKI_VERSION == 'android12-5.10' && steps.pahole-cache.outputs.cache-hit != 'true'
