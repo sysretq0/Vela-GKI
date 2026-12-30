@@ -1,0 +1,29 @@
+name: Vela-GKI check and build
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Preflight and patch hygiene
+        run: bash scripts/preflight.sh
+
+  build:
+    needs: static
+    uses: ./.github/workflows/gki.yml
+    with:
+      common_branch: android12-5.10-lts
+      lto: full
+      fuse_bpf: false

@@ -1,6 +1,20 @@
 name: Vela-GKI 5.10 build (Clang 24)
 
 on:
+  workflow_call:
+    inputs:
+      common_branch:
+        description: 'kernel/common branch/tag'
+        default: 'android12-5.10-lts'
+        type: string
+      lto:
+        description: 'LTO mode'
+        default: 'thin'
+        type: string
+      fuse_bpf:
+        description: 'Compile-test CONFIG_FUSE_BPF=y (do not ship the result)'
+        default: false
+        type: boolean
   workflow_dispatch:
     inputs:
       common_branch:
