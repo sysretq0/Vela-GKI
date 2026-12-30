@@ -117,7 +117,7 @@ index f46aadaba..05f097bbc 100644
 +					u32 first_tx_mstamp;
 +#define TCPCB_DELIVERED_CE_MASK ((1U<<20) - 1)
 +					u32 delivered_ce:20,   /* packets in flight at transmit */
-+			    		unused2:12;
++						unused2:12;
 +				};
 +			};
 +			union {
@@ -542,7 +542,7 @@ index abbb3c9b9..358e80d8d 100644
 +	ctx = tcp_get_plb_ctx(net);
 +	if (!ctx)
 +		return -ENOMEM;
-+	
++
 +	ctx->params.sysctl_tcp_plb_enabled = 0;
 +	ctx->params.sysctl_tcp_plb_idle_rehash_rounds = tcp_plb_max_rounds;
 +	ctx->params.sysctl_tcp_plb_rehash_rounds = tcp_plb_max_rounds;
@@ -2676,7 +2676,7 @@ index 000000000..84be3d991
 +	*bbr3_ptr = bbr;
 +
 +	bbr->skb_marked_lost = bbr3_skb_marked_lost;
-+	
++
 +	bbr->initialized = 1;
 +
 +	bbr->init_cwnd = min(0x7FU, tcp_snd_cwnd(tp));
@@ -3074,7 +3074,7 @@ index 14755e298..e14273a80 100644
  
  	    /* More than one full frame received... */
  	if (((tp->rcv_nxt - tp->rcv_wup) > inet_csk(sk)->icsk_ack.rcv_mss &&
-+	 	(tp->fast_ack_mode == 1 ||
++		(tp->fast_ack_mode == 1 ||
  	     /* ... and right edge of window advances far enough.
  	      * (tcp_recvmsg() will send ACK otherwise).
  	      * If application uses SO_RCVLOWAT, we want send ack now if
@@ -3119,7 +3119,7 @@ index f5dfddfed..b47c9604e 100644
  		tp->ecn_flags = TCP_ECN_OK;
  		if (tcp_ca_needs_ecn(sk) || bpf_needs_ecn)
  			INET_ECN_xmit(sk);
-+			
++
 +		if (dst)
 +			tcp_set_ecn_low_from_dst(sk, dst);
  	}

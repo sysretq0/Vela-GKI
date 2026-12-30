@@ -22,3 +22,6 @@ behaviour are unchanged (they are in the GKI symbol lists with unchanged
 CRCs). The new *_safe exports are not in any GKI symbol list and are
 trimmed by GKI's TRIM_NONLISTED_KMI=1; crypto/lzo is not enabled in
 gki_defconfig, and in-tree callers would be built-in anyway.
+
+The new lib/lzo/lzo1x_compress_safe.c translation unit is created by this
+patch (kept together with the lib/lzo/Makefile change that builds it).

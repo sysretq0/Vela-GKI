@@ -37,3 +37,7 @@ speed s*(p * lambda) as a floor.  Steady state remains schedutil.
 
 Validation: applies cleanly to the pinned 5.10.276 files; build/KMI gate
 and device tests (toggle/tunables, suspend/resume, thermal) still needed.
+
+- 5.10 has no cppc_perf_to_khz(); rfx_cppc_perf_to_khz() implements the same
+  lowest/nominal-frequency interpolation locally (converting 5.10's MHz
+  caps to kHz) and falls back to policy->cpuinfo.max_freq instead of DMI.

@@ -46,10 +46,10 @@ index b2f4531..b4ac6c7 100644
  obj-$(CONFIG_CPUFREQ_DT_PLATDEV)	+= cpufreq-dt-platdev.o
 diff --git a/drivers/cpufreq/cpufreq_reflex.c b/drivers/cpufreq/cpufreq_reflex.c
 new file mode 100644
-index 0000000..f7b0846
+index 0000000..c018dbb
 --- /dev/null
 +++ b/drivers/cpufreq/cpufreq_reflex.c
-@@ -0,0 +1,1086 @@
+@@ -0,0 +1,1127 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Reflex CPUFreq governor (based on schedutil)
@@ -434,6 +434,46 @@ index 0000000..f7b0846
 +		rfx_cube_floors(rfx_pol, weight);
 +}
 +
++#ifdef CONFIG_ACPI_CPPC_LIB
++/*
++ * 5.10 has no cppc_perf_to_khz(); use the same lowest/nominal interpolation as
++ * the later upstream helper.  cppc_get_perf_caps() reports low/nominal freq in
++ * MHz on 5.10, so scale those to kHz.  Without them, fall back to the policy
++ * maximum frequency for the highest_perf endpoint instead of DMI.
++ */
++static unsigned int rfx_cppc_perf_to_khz(struct cppc_perf_caps *caps,
++					 unsigned int perf,
++					 unsigned int max_khz)
++{
++	s64 retval, offset = 0;
++	u64 mul, div;
++
++	if (caps->lowest_freq && caps->nominal_freq) {
++		if (caps->lowest_freq == caps->nominal_freq) {
++			mul = caps->nominal_freq;
++			div = caps->nominal_perf;
++		} else {
++			mul = caps->nominal_freq - caps->lowest_freq;
++			div = caps->nominal_perf - caps->lowest_perf;
++		}
++		if (!div)
++			return 0;
++		mul *= 1000;
++		offset = (u64)caps->nominal_freq * 1000 -
++			 div64_u64((u64)caps->nominal_perf * mul, div);
++	} else {
++		if (!caps->highest_perf || !max_khz)
++			return 0;
++		mul = max_khz;
++		div = caps->highest_perf;
++	}
++
++	retval = offset + div64_u64((u64)perf * mul, div);
++	return retval > 0 ? retval : 0;
++}
++
++#endif
++
 +/* s*(0) from ACPI CPPC: static, so read once per governor attach. */
 +static void rfx_read_cppc(struct rfx_policy *rfx_pol)
 +{
@@ -443,7 +483,8 @@ index 0000000..f7b0846
 +	if (!cppc_get_perf_caps(rfx_pol->policy->cpu, &caps) &&
 +	    caps.lowest_nonlinear_perf)
 +		rfx_pol->cppc_crit_khz =
-+			cppc_perf_to_khz(&caps, caps.lowest_nonlinear_perf);
++			rfx_cppc_perf_to_khz(&caps, caps.lowest_nonlinear_perf,
++					     rfx_pol->policy->cpuinfo.max_freq);
 +#endif
 +}
 +
