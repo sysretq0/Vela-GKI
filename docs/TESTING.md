@@ -2,11 +2,13 @@
 
 Run before shipping a kernel build.
 
-**Current device status (2026-12-29):** `v2.2.0` booted successfully on device
-with the filesystem backports (0062/0110-0125), BORE (0130), `futex_waitv`
-(0140/0142), `POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150), the Droidspaces
-config, max_map_count (0160), ADIOS (0170), binder bitmap (0180) and container
-security fixes (0190).
+**Current device status:** `v2.2.0` booted successfully on device with the
+filesystem backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140/0142),
+`POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150), the Droidspaces config,
+max_map_count (0160), ADIOS (0170), binder bitmap (0180) and container
+security fixes (0190). Reflex 0.4.0 (0200) was subsequently tested on device
+by the maintainer. The post-v2.2.0 patch/CI cleanup commits (f960572, 80f5515)
+are static/preflight-verified only; their CI build/device retest is pending.
 
 ### Device validation results (reported on device, 2026-12-29)
 
@@ -20,7 +22,9 @@ security fixes (0190).
 | clk global lookup | PASS | Boot noticeably faster |
 | BORE 7.0.0 | FAIL / off | Higher heat; default changed to off (`sched_bore=0`) |
 | ADIOS 4.0.0-rc1 (opt-in) | PASS | Listed and selected on `sdc`; `adios_version` reports `4.0.0-rc1` |
+| Reflex CPUFreq governor 0.4.0 | PASS | Tested on device by the maintainer |
 | Filesystem soak, futex_waitv, POSIX MQ/SYSVIPC standalone, NTSync | PENDING | Checks below not yet recorded |
+| Post-v2.2.0 patch/CI cleanup (`f960572`, `80f5515`) | PENDING | Static apply/preflight only; CI build/device retest not recorded |
 
 The checks below remain the feature-level validation matrix for the pending
 areas.
@@ -128,7 +132,7 @@ areas.
   layers still works, `unshare -n`/netns teardown with ULOG/NFLOG logging
   active produces no warnings or use-after-free splats, and cpuset v2
   containers behave as before.
-- Reflex CPUFreq governor (patch 0200, opt-in): `cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_governors`
+- Reflex CPUFreq governor (patch 0200, opt-in; tested on device by the maintainer): `cat /sys/devices/system/cpu/cpufreq/policy*/scaling_available_governors`
   includes `reflex`; `cat /sys/devices/system/cpu/cpufreq/reflex/version`
   reports `0.4.0` and `latency_weight` is `1000`; on S666LN the DT selects
   `reflex` for policy0/policy6. Toggle policies back to `schedutil` and

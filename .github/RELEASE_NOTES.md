@@ -47,6 +47,9 @@ partitions stay untouched.
   `sysctl -w net.ipv4.tcp_congestion_control=cubic`.
 - **NTSync built in** - `/dev/ntsync` provides fast Windows NT
   synchronization primitives for Wine, Proton, Box64 and FEX.
+- **Reflex CPUFreq governor 0.4.0 (opt-in)** - schedutil-compatible governor
+  with a measured rising-load fast path; tested on device by the maintainer.
+  Default governor remains schedutil.
 - **Networking extras** - CAKE qdisc, ipset and netfilter xt_set/connmark,
   IPv6 NAT/masquerade, and TTL/hop-limit matching helpers.
 - **Compression** - Zstd 1.5.7 upstream split-layout import with the kernel
@@ -69,9 +72,12 @@ great, Droidspaces worked, Android 17 QPR2 BPF compatibility worked, MGLRU
 worked well, and the clk lookup made boot noticeably faster; BORE showed higher
 heat and is off by default. ADIOS 4.0.0-rc1 was tested on device (`sdc` switched
 to `adios`, `adios_version` reports `4.0.0-rc1`) and remains opt-in with the
-stock scheduler as default. The max_map_count default, binder descriptor bitmap
-and container security fixes are included; remaining feature-specific checks
-are in `docs/TESTING.md`. nftables is intentionally not enabled because
+stock scheduler as default. Reflex 0.4.0 was tested on device by the
+maintainer. The max_map_count default, binder descriptor bitmap and container
+security fixes are included; the post-v2.2.0 patch/CI cleanup commits are
+static/preflight-checked only and remain to be retested in CI/device. Remaining
+feature-specific checks are in `docs/TESTING.md`. nftables is intentionally
+not enabled because
 `CONFIG_NF_TABLES` changes `struct net` layout and causes 760 KMI CRC
 mismatches.
 

@@ -33,8 +33,8 @@ assumes prebuilt vendor modules must keep loading against the stock GKI KMI.
    (5.10 port of firelzrd/reflex v0.4.0). Built in via
    `CONFIG_CPU_FREQ_GOV_REFLEX=y`, not the default governor; the S666LN device
    tree writes `reflex` to policy0/policy6. Pure additions, no KABI slots or
-   new exports; uses GKI's `android_vh_map_util_freq` hook. Needs CI KMI gate
-   (7298/7298), then device toggle/suspend/resume/thermal validation.
+   new exports; uses GKI's `android_vh_map_util_freq` hook. Tested on device by
+   the maintainer; CI KMI gate must stay 7298/7298.
 
 ### Deferred / conditional
 
