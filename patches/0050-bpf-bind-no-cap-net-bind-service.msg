@@ -19,3 +19,12 @@ those binds would be denied (breaking DNS) once the 5.15 variants load.
   the existing non-locking path in inet_bind()/inet6_bind().
 - verifier return-range check for BPF_CGROUP_INET{4,6}_BIND widened to
   0..3, matching upstream.
+
+Macro/API compatibility: the existing two-argument
+BPF_CGROUP_RUN_PROG_INET{4,6}_BIND macros and
+BPF_CGROUP_RUN_SA_PROG{,_LOCK} keep their stock signatures and call the
+exported __cgroup_bpf_run_filter_sock_addr() (so out-of-tree modules built
+against GKI headers do not gain an undefined reference to the new
+non-exported flags helper).  The new BPF_CGROUP_RUN_PROG_INET{4,6}_BIND_FLAGS
+and BPF_CGROUP_RUN_SA_PROG_FLAGS macros carry bind flags and are used only
+by the built-in inet_bind()/inet6_bind() paths.

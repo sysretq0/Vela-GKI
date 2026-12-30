@@ -1,5 +1,5 @@
 diff --git a/include/linux/bpf-cgroup.h b/include/linux/bpf-cgroup.h
-index 91b9669..8bba2a2 100644
+index 91b9669..b439687 100644
 --- a/include/linux/bpf-cgroup.h
 +++ b/include/linux/bpf-cgroup.h
 @@ -138,6 +138,12 @@ int __cgroup_bpf_run_filter_sock_addr(struct sock *sk,
@@ -15,7 +15,7 @@ index 91b9669..8bba2a2 100644
  int __cgroup_bpf_run_filter_sock_ops(struct sock *sk,
  				     struct bpf_sock_ops_kern *sock_ops,
  				     enum bpf_attach_type type);
-@@ -265,32 +271,53 @@ int bpf_percpu_cgroup_storage_update(struct bpf_map *map, void *key,
+@@ -265,25 +271,40 @@ int bpf_percpu_cgroup_storage_update(struct bpf_map *map, void *key,
  #define BPF_CGROUP_RUN_PROG_INET6_POST_BIND(sk)				       \
  	BPF_CGROUP_RUN_SK_PROG(sk, BPF_CGROUP_INET6_POST_BIND)
  
@@ -23,17 +23,18 @@ index 91b9669..8bba2a2 100644
 -({									       \
 -	int __ret = 0;							       \
 -	if (cgroup_bpf_enabled)						       \
--		__ret = __cgroup_bpf_run_filter_sock_addr(sk, uaddr, type,     \
--							  NULL);	       \
--	__ret;								       \
++/* Keep these two macros on the exported symbol so out-of-tree modules built
++ * against the GKI headers keep linking.  Flag-aware bind callers use the
++ * _FLAGS variants below; the _flags helper is built-in only and is not
++ * exported (TRIM_NONLISTED_KMI would drop a new export anyway).
++ */
 +#define BPF_CGROUP_RUN_SA_PROG(sk, uaddr, type)			       \
 +({								       \
-+	u32 __unused_flags = 0;					       \
 +	int __ret = 0;						       \
 +	if (cgroup_bpf_enabled)					       \
-+		__ret = __cgroup_bpf_run_filter_sock_addr_flags(sk, uaddr, \
-+							       type, NULL, \
-+							       &__unused_flags); \
+ 		__ret = __cgroup_bpf_run_filter_sock_addr(sk, uaddr, type,     \
+ 							  NULL);	       \
+-	__ret;								       \
 +	__ret;							       \
  })
  
@@ -42,27 +43,21 @@ index 91b9669..8bba2a2 100644
 -	int __ret = 0;							       \
 -	if (cgroup_bpf_enabled)	{					       \
 -		lock_sock(sk);						       \
--		__ret = __cgroup_bpf_run_filter_sock_addr(sk, uaddr, type,     \
--							  t_ctx);	       \
--		release_sock(sk);					       \
--	}								       \
--	__ret;								       \
 +#define BPF_CGROUP_RUN_SA_PROG_LOCK(sk, uaddr, type, t_ctx)	       \
 +({								       \
-+	u32 __unused_flags = 0;					       \
 +	int __ret = 0;						       \
 +	if (cgroup_bpf_enabled)	{				       \
 +		lock_sock(sk);					       \
-+		__ret = __cgroup_bpf_run_filter_sock_addr_flags(sk, uaddr, \
-+							       type, t_ctx, \
-+							       &__unused_flags); \
+ 		__ret = __cgroup_bpf_run_filter_sock_addr(sk, uaddr, type,     \
+ 							  t_ctx);	       \
+-		release_sock(sk);					       \
+-	}								       \
+-	__ret;								       \
 +		release_sock(sk);				       \
 +	}							       \
 +	__ret;							       \
- })
- 
--#define BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr)			       \
--	BPF_CGROUP_RUN_SA_PROG(sk, uaddr, BPF_CGROUP_INET4_BIND)
++})
++
 +#define BPF_CGROUP_RUN_SA_PROG_FLAGS(sk, uaddr, type, flags)	       \
 +({								       \
 +	int __ret = 0;						       \
@@ -71,33 +66,35 @@ index 91b9669..8bba2a2 100644
 +							       type, NULL, \
 +							       flags);	       \
 +	__ret;							       \
-+})
-+
+ })
+ 
+ #define BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr)			       \
+@@ -292,6 +313,19 @@ int bpf_percpu_cgroup_storage_update(struct bpf_map *map, void *key,
+ #define BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr)			       \
+ 	BPF_CGROUP_RUN_SA_PROG(sk, uaddr, BPF_CGROUP_INET6_BIND)
+ 
 +/* BPF_CGROUP_INET4_BIND and BPF_CGROUP_INET6_BIND can return extra flags
 + * via the upper bits of the return code. The only flag that is supported
 + * (at bit position 0) is to indicate that the CAP_NET_BIND_SERVICE check
 + * should be bypassed (BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE).
 + */
-+#define BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr, bind_flags)	       \
++#define BPF_CGROUP_RUN_PROG_INET4_BIND_FLAGS(sk, uaddr, bind_flags)	       \
 +	BPF_CGROUP_RUN_SA_PROG_FLAGS(sk, uaddr, BPF_CGROUP_INET4_BIND,  \
 +				     bind_flags)
- 
--#define BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr)			       \
--	BPF_CGROUP_RUN_SA_PROG(sk, uaddr, BPF_CGROUP_INET6_BIND)
-+#define BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr, bind_flags)	       \
++
++#define BPF_CGROUP_RUN_PROG_INET6_BIND_FLAGS(sk, uaddr, bind_flags)	       \
 +	BPF_CGROUP_RUN_SA_PROG_FLAGS(sk, uaddr, BPF_CGROUP_INET6_BIND,  \
 +				     bind_flags)
- 
++
  #define BPF_CGROUP_PRE_CONNECT_ENABLED(sk) (cgroup_bpf_enabled && \
  					    sk->sk_prot->pre_connect)
-@@ -475,8 +502,8 @@ static inline int bpf_percpu_cgroup_storage_update(struct bpf_map *map,
- #define BPF_CGROUP_RUN_PROG_INET_EGRESS(sk,skb) ({ 0; })
- #define BPF_CGROUP_RUN_PROG_INET_SOCK(sk) ({ 0; })
+ 
+@@ -477,6 +511,8 @@ static inline int bpf_percpu_cgroup_storage_update(struct bpf_map *map,
  #define BPF_CGROUP_RUN_PROG_INET_SOCK_RELEASE(sk) ({ 0; })
--#define BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr) ({ 0; })
--#define BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr) ({ 0; })
-+#define BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr, bind_flags) ({ 0; })
-+#define BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr, bind_flags) ({ 0; })
+ #define BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr) ({ 0; })
+ #define BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr) ({ 0; })
++#define BPF_CGROUP_RUN_PROG_INET4_BIND_FLAGS(sk, uaddr, bind_flags) ({ 0; })
++#define BPF_CGROUP_RUN_PROG_INET6_BIND_FLAGS(sk, uaddr, bind_flags) ({ 0; })
  #define BPF_CGROUP_RUN_PROG_INET4_POST_BIND(sk) ({ 0; })
  #define BPF_CGROUP_RUN_PROG_INET6_POST_BIND(sk) ({ 0; })
  #define BPF_CGROUP_RUN_PROG_INET4_CONNECT(sk, uaddr) ({ 0; })
@@ -154,7 +151,7 @@ index cb28188..cad2a61 100644
  		u32 flags);
  int inet_getname(struct socket *sock, struct sockaddr *uaddr,
 diff --git a/kernel/bpf/cgroup.c b/kernel/bpf/cgroup.c
-index cc736af..ed2eb8c 100644
+index b89b040..f6fdeae 100644
 --- a/kernel/bpf/cgroup.c
 +++ b/kernel/bpf/cgroup.c
 @@ -1118,6 +1118,21 @@ int __cgroup_bpf_run_filter_sock_addr(struct sock *sk,
@@ -218,7 +215,7 @@ index 918157f..0fddf72 100644
  	case BPF_PROG_TYPE_CGROUP_SKB:
  		if (env->prog->expected_attach_type == BPF_CGROUP_INET_EGRESS) {
 diff --git a/net/ipv4/af_inet.c b/net/ipv4/af_inet.c
-index 50cffc8..2573d4a 100644
+index 50cffc8..1da185e 100644
 --- a/net/ipv4/af_inet.c
 +++ b/net/ipv4/af_inet.c
 @@ -439,6 +439,8 @@ EXPORT_SYMBOL(inet_release);
@@ -235,7 +232,7 @@ index 50cffc8..2573d4a 100644
  	 * changes context in a wrong way it will be caught.
  	 */
 -	err = BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr);
-+	err = BPF_CGROUP_RUN_PROG_INET4_BIND(sk, uaddr, &bpf_flags);
++	err = BPF_CGROUP_RUN_PROG_INET4_BIND_FLAGS(sk, uaddr, &bpf_flags);
  	if (err)
  		return err;
 +	if (bpf_flags & BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE)
@@ -257,7 +254,7 @@ index 50cffc8..2573d4a 100644
  		goto out;
  
 diff --git a/net/ipv6/af_inet6.c b/net/ipv6/af_inet6.c
-index c248896..ed1ea5e 100644
+index c248896..53c1ab0 100644
 --- a/net/ipv6/af_inet6.c
 +++ b/net/ipv6/af_inet6.c
 @@ -305,7 +305,8 @@ static int __inet6_bind(struct sock *sk, struct sockaddr *uaddr, int addr_len,
@@ -284,7 +281,7 @@ index c248896..ed1ea5e 100644
  	 * changes context in a wrong way it will be caught.
  	 */
 -	err = BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr);
-+	err = BPF_CGROUP_RUN_PROG_INET6_BIND(sk, uaddr, &bpf_flags);
++	err = BPF_CGROUP_RUN_PROG_INET6_BIND_FLAGS(sk, uaddr, &bpf_flags);
  	if (err)
  		return err;
 +	if (bpf_flags & BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE)

@@ -5882,7 +5882,7 @@ new file mode 100644
 index 000000000..00738c84b
 --- /dev/null
 +++ b/kernel/bpf/bpf_fuse.c
-@@ -0,0 +1,72 @@
+@@ -0,0 +1,71 @@
 +// SPDX-License-Identifier: GPL-2.0
 +// Copyright (c) 2021 Google LLC
 +
@@ -5954,7 +5954,6 @@ index 000000000..00738c84b
 +
 +const struct bpf_prog_ops fuse_prog_ops = {
 +};
-+
 diff --git a/kernel/bpf/btf.c b/kernel/bpf/btf.c
 index 37b9b5eea..195798eb3 100644
 --- a/kernel/bpf/btf.c
