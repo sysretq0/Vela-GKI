@@ -79,15 +79,6 @@ jobs:
           sudo apt-get install -y -qq rsync bison flex libelf-dev libssl-dev \
             ccache cpio lz4 cmake gcc libdw-dev zlib1g-dev openssl python3 zip unzip
 
-      - name: Free disk space for Kleaf (6.1)
-        if: env.GKI_VERSION == 'android14-6.1'
-        run: |
-          set -euo pipefail
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
-          sudo apt-get clean
-          df -h
-
       - name: Configure zram + swap for LTO full
         if: ${{ startsWith(github.ref, 'refs/tags/v') || inputs.lto == 'full' }}
         run: |

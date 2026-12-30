@@ -115,8 +115,6 @@ release check and BTF verification.
 
 Useful options:
 
-- `GKI_VERSION=android14-6.1 ./bootstrap-gki.sh --clean` removes the cloned
-  workspace and `out/` to reclaim disk space.
 - `GKI_WORK_DIR=/path/to/scratch` keeps cloned sources out of the git checkout;
   default is the repo root.
 - `LTO=none|thin|full` selects the LTO mode (`full` is used for tagged release

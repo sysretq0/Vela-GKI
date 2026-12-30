@@ -9,8 +9,6 @@
 # the version's patch series as commits, and provisions the pruned AOSP Clang
 # (plus the NDK sysroot for Kleaf) without shipping full prebuilt checkouts.
 #
-# Usage:
-#   ./bootstrap-gki.sh [--clean]
 # Environment:
 #   GKI_VERSION   version descriptor (default: android12-5.10)
 #   GKI_WORK_DIR  workspace root for cloned sources/out (default: repo root)
@@ -20,25 +18,10 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/gki-common.sh
 . "$ROOT/scripts/gki-common.sh"
 
-clean_workspace() {
-  local d
-  for d in common build configs tools kernel external prebuilts prebuilts-master \
-           toolchain out shim gki-local.config vela-manifest.xml \
-           .source_date_epoch_dir; do
-    rm -rf "${WORK_ROOT:?}/$d"
-  done
-  rm -f "${WORK_ROOT:?}"/bazel-* 2>/dev/null || true
-  echo "== cleaned generated workspace files under $WORK_ROOT"
-}
-
 gki_load_version "${GKI_VERSION:-android12-5.10}"
 
-if [ "${1:-}" = "--clean" ]; then
-  clean_workspace
-  exit 0
-fi
 if [ "$#" -gt 0 ]; then
-  echo "usage: $0 [--clean]" >&2
+  echo "usage: $0" >&2
   exit 2
 fi
 
