@@ -46,6 +46,16 @@ esac
 case "$KREL" in
   *-dirty|*-maybe-dirty) echo "ERROR: dirty kernel release: $KREL" >&2; exit 1 ;;
 esac
+if [ "${VELA_GKI_RELEASE:-0}" = "1" ]; then
+  case "$KREL" in
+    *-Vela-GKI) ;;
+    *) echo "ERROR: release build lacks -Vela-GKI suffix: $KREL" >&2; exit 1 ;;
+  esac
+else
+  case "$KREL" in
+    *-Vela-GKI) echo "ERROR: non-release build has -Vela-GKI suffix: $KREL" >&2; exit 1 ;;
+  esac
+fi
 cp -f "$KREL_FILE" "$DIST_DIR/kernel.release"
 
 OBJDUMP="$WORK_ROOT/toolchain/clang-$CLANG_VERSION/bin/llvm-objdump"

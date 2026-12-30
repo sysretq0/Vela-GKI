@@ -66,13 +66,15 @@ remaining matrix.
   stay free)
 - Configurable `vm.max_map_count` (1M default), stock KMI checked against the
   STG definition (`android/abi_gki_aarch64.stg`)
+- Tagged release builds append `-Vela-GKI` to `uname -r` (stock-shaped
+  `6.1.196-android14-11-g<hash>` for manual/local builds), matching 5.10
 - Same AnyKernel3 flow (`anykernel/android14-6.1.sh`), slot-aware boot install
 
 Not yet ported to 6.1 (keep the 6.1 series minimal until each is rebased and
 device-tested): BORE 7.0.0, Reflex CPUFreq, container security backports, clk
-hashtable, zstd/LZO/XZ/arm64-mm/CMA backports, and the 5.10 uname/branding
-patches. Futex_waitv, MGLRU, binder dbitmap and FUSE-BPF are already upstream
-in 6.1; FUSE-BPF stays off by default. See `docs/ROADMAP.md`.
+hashtable, and zstd/LZO/XZ/arm64-mm/CMA backports. Futex_waitv, MGLRU, binder
+dbitmap and FUSE-BPF are already upstream in 6.1; FUSE-BPF stays off by
+default. See `docs/ROADMAP.md`.
 
 ## Requirements
 
@@ -119,6 +121,9 @@ Useful options:
 - `LTO=none|thin|full` selects the LTO mode (`full` is used for tagged release
   builds; 5.10's raw `build/build.sh` flow still works via `gki-local.config`).
 - `SOURCE_DATE_EPOCH` is honoured by Kleaf via `common/workspace_status.json`.
+- `VELA_GKI_RELEASE=1` appends `-Vela-GKI` to `uname -r` on tagged release
+  builds (6.1 via the `SCMVERSION` override in `workspace_status.json`; 5.10
+  via `setlocalversion`); manual/local builds stay stock-shaped.
 - `COMMON_BRANCH` / `COMMON_REV` override the descriptor defaults.
 
 The 6.1 bootstrap clones the minimal set of manifest projects (common,

@@ -269,6 +269,8 @@ jobs:
         run: ./scripts/build-gki.sh
 
       - name: Verify config, KMI and artifacts
+        env:
+          VELA_GKI_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
         run: GKI_VERSION="$GKI_VERSION" bash scripts/verify-build.sh "${{ inputs.fuse_bpf }}"
 
       - name: Export kernel release (uname -r)

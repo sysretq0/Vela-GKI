@@ -196,8 +196,6 @@ prefer `ANDROID_KABI_USE()`/`_ANDROID_KABI_REPLACE()`, document
 - Container security fixes (check if already fixed in 6.1.196)
 - clk global lookup, zstd/LZO/XZ/arm64-pgtables/CMA backports (verify which
   are already in 6.1.196 first)
-- 5.10 Vela-GKI uname branding (`VELA_GKI_RELEASE` setlocalversion hook) —
-  6.1 builds keep the stock-shaped `6.1.196-android14-11-g<hash>` release
 
 Already present in stock 6.1 (no port needed): futex_waitv, MGLRU, POSIX MQ,
 binder dbitmap, FUSE-BPF code (left off), Android 17 QPR2 BPF helpers/bind
@@ -211,5 +209,9 @@ flags (6.1 is >=5.15), and the existing `vm.max_map_count`/SYSVIPC ports.
   stock (`gki_defconfig` enables it).
 - `build.config`/Kleaf require `--config=stamp` plus `--repo_manifest` to emit
   `-android14-11`; `scripts/build-gki.sh` supplies both.
+- Vela branding on 6.1 uses Kleaf's documented `common/workspace_status.json`
+  `SCMVERSION` override: `scripts/build-gki.sh` writes `-g<hash>[-dirty]` plus
+  `-Vela-GKI` when `VELA_GKI_RELEASE=1` (tagged CI builds); `stamp.bzl` still
+  prepends `-android14-11`. Manual/local builds stay stock-shaped.
 - Host `rsync` is a Kleaf hermetic-tools host dependency (GitHub runners and
   the CI apt step provide it; local setups need it installed).

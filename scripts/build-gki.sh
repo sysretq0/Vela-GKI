@@ -12,6 +12,7 @@
 #   JOBS          parallel jobs (default: nproc)
 #   CCACHE=1      legacy backend only: pass ccache to CC/HOSTCC/HOSTCXX
 #   SOURCE_DATE_EPOCH  reproducible timestamp (Kleaf via workspace_status.json)
+#   VELA_GKI_RELEASE=1 append -Vela-GKI to the release string (tagged builds)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -70,10 +71,42 @@ FRAG_TARGET="common/$KLEAF_DEFCONFIG_FRAGMENT"
 } > "$FRAG_TARGET"
 echo "== fragment $FRAG_TARGET ($(wc -l < "$FRAG_TARGET") lines)"
 
-# Reproducible timestamp for Kleaf --config=stamp.
-if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
-  printf '{"SOURCE_DATE_EPOCH": %s}\n' "$SOURCE_DATE_EPOCH" \
-    > common/workspace_status.json
+# Brand tagged release builds on 6.1 the same way 5.10's setlocalversion
+# patch does. Kleaf's --config=stamp uses common/workspace_status.json
+# SCMVERSION as an override for --kleaf_localversion; stamp.bzl prepends
+# -android14-11 itself, so the override carries only -g<hash>[-dirty] and
+# the Vela suffix. Non-release builds leave SCMVERSION unset (stock shape).
+scm_version=""
+if [ "${VELA_GKI_RELEASE:-0}" = "1" ]; then
+  head="$(git -C "$WORK_ROOT/common" rev-parse --short=12 HEAD 2>/dev/null || true)"
+  [ -n "$head" ] || { echo "FATAL: cannot determine common HEAD for Vela branding" >&2; exit 1; }
+  scm_version="-g${head}"
+  if { git -C "$WORK_ROOT/common" --no-optional-locks status -uno --porcelain 2>/dev/null ||
+       git -C "$WORK_ROOT/common" diff-index --name-only HEAD; } | read -r _; then
+    scm_version="${scm_version}-dirty"
+  fi
+  scm_version="${scm_version}-Vela-GKI"
+fi
+
+# Reproducible timestamp + optional SCMVERSION override for Kleaf --config=stamp.
+WS_STATUS="$WORK_ROOT/common/workspace_status.json"
+if [ -n "${SOURCE_DATE_EPOCH:-}" ] || [ -n "$scm_version" ]; then
+  {
+    printf '{'
+    sep=""
+    if [ -n "${SOURCE_DATE_EPOCH:-}" ]; then
+      printf '%s"SOURCE_DATE_EPOCH": %s' "$sep" "$SOURCE_DATE_EPOCH"
+      sep=", "
+    fi
+    if [ -n "$scm_version" ]; then
+      printf '%s"SCMVERSION": "%s"' "$sep" "$scm_version"
+      sep=", "
+    fi
+    printf '}\n'
+  } > "$WS_STATUS"
+  echo "== workspace_status.json: $(cat "$WS_STATUS")"
+else
+  rm -f "$WS_STATUS"
 fi
 
 case "$LTO" in
