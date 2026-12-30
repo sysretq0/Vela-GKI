@@ -71,21 +71,30 @@ FRAG_TARGET="common/$KLEAF_DEFCONFIG_FRAGMENT"
 } > "$FRAG_TARGET"
 echo "== fragment $FRAG_TARGET ($(wc -l < "$FRAG_TARGET") lines)"
 
-# Brand tagged release builds on 6.1 the same way 5.10's setlocalversion
-# patch does. Kleaf's --config=stamp uses common/workspace_status.json
-# SCMVERSION as an override for --kleaf_localversion; stamp.bzl prepends
-# -android14-11 itself, so the override carries only -g<hash>[-dirty] and
-# the Vela suffix. Non-release builds leave SCMVERSION unset (stock shape).
+# Match 5.10's setlocalversion behavior for depth-limited clones: without a
+# reachable tag git describe is unavailable, so use the zero-padded commit
+# count instead (6.1.196-android14-11-000NN-g<hash>). Kleaf's
+# --config=stamp accepts common/workspace_status.json SCMVERSION as an
+# override for --kleaf_localversion; stamp.bzl still prepends -android14-11.
+# Tagged release builds (VELA_GKI_RELEASE=1) also get the -Vela-GKI suffix.
 scm_version=""
-if [ "${VELA_GKI_RELEASE:-0}" = "1" ]; then
-  head="$(git -C "$WORK_ROOT/common" rev-parse --short=12 HEAD 2>/dev/null || true)"
-  [ -n "$head" ] || { echo "FATAL: cannot determine common HEAD for Vela branding" >&2; exit 1; }
-  scm_version="-g${head}"
+head="$(git -C "$WORK_ROOT/common" rev-parse --short=12 HEAD 2>/dev/null || true)"
+if [ -n "$head" ]; then
+  count="$(git -C "$WORK_ROOT/common" rev-list --count HEAD 2>/dev/null || true)"
+  [ -n "$count" ] || count=1
+  scm_version="$(printf -- '-%05d-g%s' "$count" "$head")"
   if { git -C "$WORK_ROOT/common" --no-optional-locks status -uno --porcelain 2>/dev/null ||
        git -C "$WORK_ROOT/common" diff-index --name-only HEAD; } | read -r _; then
     scm_version="${scm_version}-dirty"
   fi
-  scm_version="${scm_version}-Vela-GKI"
+  if [ "${VELA_GKI_RELEASE:-0}" = "1" ]; then
+    scm_version="${scm_version}-Vela-GKI"
+  fi
+else
+  if [ "${VELA_GKI_RELEASE:-0}" = "1" ]; then
+    echo "FATAL: cannot determine common HEAD for Vela branding" >&2
+    exit 1
+  fi
 fi
 
 # Reproducible timestamp + optional SCMVERSION override for Kleaf --config=stamp.

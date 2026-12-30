@@ -157,9 +157,10 @@ required before calling a build good.
 Status: bootstrap + Kleaf `kernel_aarch64_config` and the STG KMI parser are
 validated locally; full compile/CI build and device test are pending.
 
-- `adb shell uname -r` reports `6.1.196-android14-11-g…` (KMI generation 11)
-  on manual/local builds, and `6.1.196-android14-11-g…-Vela-GKI` on tagged
-  release builds; confirm it is not `*-maybe-dirty`.
+- `adb shell uname -r` reports `6.1.196-android14-11-000NN-g…` (KMI
+  generation 11, padded shallow-clone count) on manual/local builds, and
+  `6.1.196-android14-11-000NN-g…-Vela-GKI` on tagged release builds; confirm
+  it is not `*-maybe-dirty`.
 - Vendor modules: `lsmod` lists the stock vendor modules on a 6.1 device with
   no `disagrees about version of symbol` errors; Wi-Fi/display/touch work.
   Do not add/remove GKI `=m` modules unless `system_dlkm` is updated.

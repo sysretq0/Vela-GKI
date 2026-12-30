@@ -209,9 +209,10 @@ flags (6.1 is >=5.15), and the existing `vm.max_map_count`/SYSVIPC ports.
   stock (`gki_defconfig` enables it).
 - `build.config`/Kleaf require `--config=stamp` plus `--repo_manifest` to emit
   `-android14-11`; `scripts/build-gki.sh` supplies both.
-- Vela branding on 6.1 uses Kleaf's documented `common/workspace_status.json`
-  `SCMVERSION` override: `scripts/build-gki.sh` writes `-g<hash>[-dirty]` plus
+- 6.1 release strings use Kleaf's documented `common/workspace_status.json`
+  `SCMVERSION` override: `scripts/build-gki.sh` writes the 5.10-style shallow
+  clone workaround `-<padded git rev-list count>-g<hash>[-dirty]`, plus
   `-Vela-GKI` when `VELA_GKI_RELEASE=1` (tagged CI builds); `stamp.bzl` still
-  prepends `-android14-11`. Manual/local builds stay stock-shaped.
+  prepends `-android14-11`. Manual/local builds omit only the branding.
 - Host `rsync` is a Kleaf hermetic-tools host dependency (GitHub runners and
   the CI apt step provide it; local setups need it installed).
