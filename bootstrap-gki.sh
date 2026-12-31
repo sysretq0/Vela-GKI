@@ -216,10 +216,15 @@ provision_clang() {
       | base64 -d > "$triple_dir/libunwind.a"
   fi
 
-  # Use the Bazel 6 compatible BUILD.bazel for the clang package (the archive
-  # from main-kernel targets a newer Bazel than the 6.1 Kleaf branch). The
-  # 6.12 bzlmod workspace uses Bazel 8 and its upstream clang BUILD.bazel.
-  if [ "${KLEAF_BZLMOD:-0}" != "1" ]; then
+  # Use a BUILD.bazel compatible with the selected Kleaf/Bazel generation.
+  # The archive from main-kernel targets a newer Bazel than the 6.1 Kleaf
+  # branch; the 6.12 bzlmod workspace uses Bazel 8, but its r639965 archive
+  # BUILD aliases `includes` to the binaries filegroup (omitting include/c++),
+  # so install the bzlmod-compatible package layout explicitly.
+  if [ "${KLEAF_BZLMOD:-0}" = "1" ]; then
+    cp "$ROOT/scripts/clang-kleaf-bzlmod.BUILD.bazel" \
+       "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/BUILD.bazel"
+  else
     cp "$ROOT/scripts/clang-kleaf.BUILD.bazel" \
        "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/BUILD.bazel"
   fi

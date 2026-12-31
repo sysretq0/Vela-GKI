@@ -159,10 +159,13 @@ validated locally; full compile/CI build and device test are pending.
 
 ## 6.12 (`android16-6.12`) boot checklist
 
-Status: bootstrap + bzlmod Kleaf `kernel_aarch64_config` with Rust 1.82.0.p2
-(`CONFIG_RUST=y`, `CONFIG_ANDROID_BINDER_IPC_RUST=m`) and NDK r27 are validated
-locally; full compile/STG KMI CI build and device test are pending. LTO is
-forced to `none` because 6.12 disables Rust when BTF and LTO are both enabled.
+Status: bootstrap + bzlmod Kleaf `kernel_aarch64_config` with Clang r639965,
+Rust 1.82.0.p2 (`CONFIG_RUST=y`, `CONFIG_ANDROID_BINDER_IPC_RUST=m`), NDK r27
+and the full 6.12 patch series (SYSVIPC single-slot, max_map_count, BBRv3,
+NTSync, ADIOS, Droidspaces config) are validated locally; full compile/STG KMI
+CI build and device test are pending. LTO is forced to `none` because 6.12
+disables Rust when BTF and LTO are both enabled; `CONFIG_RUST_INLINE_HELPERS`
+is off due the Clang 24 / rustc LLVM 19 mismatch.
 
 - `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…` on manual/local
   builds and `…-Vela-GKI` on tagged builds; confirm no `-maybe-dirty`.

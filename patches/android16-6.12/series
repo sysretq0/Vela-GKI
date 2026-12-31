@@ -1,3 +1,6 @@
-# Vela-GKI android16-6.12 patch series.
-# Baseline 6.12 support needs no common-kernel patches yet; add rebased
-# 6.1 feature patches here as they are separately KMI-validated on 6.12.
+0001-toolchain-clang-r639965.patch build.config.constants: use AOSP Clang r639965 for 6.12
+0010-sysvipc-single-slot.patch include/linux/sched.h: keep task_struct KABI when CONFIG_SYSVIPC=y with one slot
+0020-max-map-count-default.patch mm: make the default vm.max_map_count configurable
+0030-bbrv3-backport-6.12.patch net: tcp: backport BBRv3 + PLB to android16-6.12
+0040-ntsync-enable-6.12.patch misc: enable NTSync on 6.12
+0050-adios-iosched-6.12.patch block: add ADIOS (Adaptive Deadline I/O Scheduler) 4.0.0-rc1 to 6.12

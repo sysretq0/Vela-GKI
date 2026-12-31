@@ -1,2 +1,26 @@
-# Droidspaces container support for 6.12 is pending a KABI review; the stock
-# 6.12 GKI baseline is kept unchanged in this first support commit.
+# Droidspaces container support (6.12 GKI, kABI-safe set).
+# SYSVIPC uses the single-slot task_struct KABI state from
+# patches/android16-6.12/0010-sysvipc-single-slot.patch; IPC_NS needs it.
+CONFIG_SYSVIPC=y
+CONFIG_SYSVIPC_SYSCTL=y
+CONFIG_IPC_NS=y
+CONFIG_PID_NS=y
+CONFIG_DEVTMPFS=y
+# CONFIG_DEVTMPFS_MOUNT is not set
+CONFIG_USER_NS=y
+CONFIG_BINFMT_MISC=y
+CONFIG_OVERLAY_FS=y
+CONFIG_TMPFS_XATTR=y
+CONFIG_TMPFS_POSIX_ACL=y
+CONFIG_MACVLAN=y
+
+# UFW / fail2ban / Droidspaces networking helpers
+CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y
+CONFIG_NETFILTER_XT_SET=y
+CONFIG_NETFILTER_XT_TARGET_LOG=y
+CONFIG_NETFILTER_XT_MATCH_RECENT=y
+CONFIG_IP_NF_TARGET_REJECT=y
+CONFIG_IP6_NF_TARGET_REJECT=y
+CONFIG_IP6_NF_NAT=y
+CONFIG_IP6_NF_TARGET_MASQUERADE=y
+CONFIG_IP_SET=y
