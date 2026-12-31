@@ -1,5 +1,5 @@
 diff --git a/include/linux/zstd.h b/include/linux/zstd.h
-index b2c7cf3..2f2a3c8 100644
+index b2c7cf3..0cecfd4 100644
 --- a/include/linux/zstd.h
 +++ b/include/linux/zstd.h
 @@ -1,6 +1,6 @@
@@ -41,45 +41,7 @@ index b2c7cf3..2f2a3c8 100644
  
  /**
   * zstd_cctx_workspace_bound() - max memory needed to initialize a zstd_cctx
-@@ -190,6 +200,20 @@ typedef ZSTD_CCtx zstd_cctx;
-  */
- size_t zstd_cctx_workspace_bound(const zstd_compression_parameters *parameters);
- 
-+/**
-+ * zstd_cctx_workspace_bound_with_ext_seq_prod() - max memory needed to
-+ * initialize a zstd_cctx when using the block-level external sequence
-+ * producer API.
-+ * @parameters: The compression parameters to be used.
-+ *
-+ * If multiple compression parameters might be used, the caller must call
-+ * this function for each set of parameters and use the maximum size.
-+ *
-+ * Return:      A lower bound on the size of the workspace that is passed to
-+ *              zstd_init_cctx().
-+ */
-+size_t zstd_cctx_workspace_bound_with_ext_seq_prod(const zstd_compression_parameters *parameters);
-+
- /**
-  * zstd_init_cctx() - initialize a zstd compression context
-  * @workspace:      The workspace to emplace the context into. It must outlive
-@@ -424,6 +448,16 @@ typedef ZSTD_CStream zstd_cstream;
-  */
- size_t zstd_cstream_workspace_bound(const zstd_compression_parameters *cparams);
- 
-+/**
-+ * zstd_cstream_workspace_bound_with_ext_seq_prod() - memory needed to initialize
-+ * a zstd_cstream when using the block-level external sequence producer API.
-+ * @cparams: The compression parameters to be used for compression.
-+ *
-+ * Return:   A lower bound on the size of the workspace that is passed to
-+ *           zstd_init_cstream().
-+ */
-+size_t zstd_cstream_workspace_bound_with_ext_seq_prod(const zstd_compression_parameters *cparams);
-+
- /**
-  * zstd_init_cstream() - initialize a zstd streaming compression context
-  * @parameters        The zstd parameters to use for compression.
-@@ -583,6 +617,18 @@ size_t zstd_decompress_stream(zstd_dstream *dstream, zstd_out_buffer *output,
+@@ -583,6 +593,18 @@ size_t zstd_decompress_stream(zstd_dstream *dstream, zstd_out_buffer *output,
   */
  size_t zstd_find_frame_compressed_size(const void *src, size_t src_size);
  
@@ -98,7 +60,7 @@ index b2c7cf3..2f2a3c8 100644
  /**
   * struct zstd_frame_params - zstd frame parameters stored in the frame header
   * @frameContentSize: The frame content size, or ZSTD_CONTENTSIZE_UNKNOWN if not
-@@ -596,7 +642,7 @@ size_t zstd_find_frame_compressed_size(const void *src, size_t src_size);
+@@ -596,7 +618,7 @@ size_t zstd_find_frame_compressed_size(const void *src, size_t src_size);
   *
   * See zstd_lib.h.
   */
@@ -107,7 +69,7 @@ index b2c7cf3..2f2a3c8 100644
  
  /**
   * zstd_get_frame_header() - extracts parameters from a zstd or skippable frame
-@@ -611,4 +657,35 @@ typedef ZSTD_frameHeader zstd_frame_header;
+@@ -611,4 +633,35 @@ typedef ZSTD_frameHeader zstd_frame_header;
  size_t zstd_get_frame_header(zstd_frame_header *params, const void *src,
  	size_t src_size);
  
@@ -23330,7 +23292,7 @@ index 22686e3..466828e 100644
  MODULE_LICENSE("Dual BSD/GPL");
  MODULE_DESCRIPTION("Zstd Common");
 diff --git a/lib/zstd/zstd_compress_module.c b/lib/zstd/zstd_compress_module.c
-index bd87844..79f8cec 100644
+index bd87844..2f8e06f 100644
 --- a/lib/zstd/zstd_compress_module.c
 +++ b/lib/zstd/zstd_compress_module.c
 @@ -1,6 +1,6 @@
@@ -23341,17 +23303,7 @@ index bd87844..79f8cec 100644
   * All rights reserved.
   *
   * This source code is licensed under both the BSD-style license (found in the
-@@ -16,6 +16,9 @@
- 
- #include "common/zstd_deps.h"
- #include "common/zstd_internal.h"
-+#ifndef __GENKSYMS__
-+#include "compress/zstd_compress_internal.h"
-+#endif
- 
- #define ZSTD_FORWARD_IF_ERR(ret)            \
- 	do {                                \
-@@ -92,12 +95,67 @@ zstd_compression_parameters zstd_get_cparams(int level,
+@@ -92,6 +92,12 @@ zstd_compression_parameters zstd_get_cparams(int level,
  }
  EXPORT_SYMBOL(zstd_get_cparams);
  
@@ -23364,62 +23316,7 @@ index bd87844..79f8cec 100644
  size_t zstd_cctx_workspace_bound(const zstd_compression_parameters *cparams)
  {
  	return ZSTD_estimateCCtxSize_usingCParams(*cparams);
- }
- EXPORT_SYMBOL(zstd_cctx_workspace_bound);
- 
-+#ifndef __GENKSYMS__
-+// Used by zstd_cctx_workspace_bound_with_ext_seq_prod()
-+static size_t dummy_external_sequence_producer(
-+	void *sequenceProducerState,
-+	ZSTD_Sequence *outSeqs, size_t outSeqsCapacity,
-+	const void *src, size_t srcSize,
-+	const void *dict, size_t dictSize,
-+	int compressionLevel,
-+	size_t windowSize)
-+{
-+	(void)sequenceProducerState;
-+	(void)outSeqs; (void)outSeqsCapacity;
-+	(void)src; (void)srcSize;
-+	(void)dict; (void)dictSize;
-+	(void)compressionLevel;
-+	(void)windowSize;
-+	return ZSTD_SEQUENCE_PRODUCER_ERROR;
-+}
-+
-+static void init_cctx_params_from_compress_params(
-+	ZSTD_CCtx_params *cctx_params,
-+	const zstd_compression_parameters *compress_params)
-+{
-+	ZSTD_parameters zstd_params;
-+	memset(&zstd_params, 0, sizeof(zstd_params));
-+	zstd_params.cParams = *compress_params;
-+	ZSTD_CCtxParams_init_advanced(cctx_params, zstd_params);
-+}
-+
-+size_t zstd_cctx_workspace_bound_with_ext_seq_prod(const zstd_compression_parameters *compress_params)
-+{
-+	ZSTD_CCtx_params cctx_params;
-+	init_cctx_params_from_compress_params(&cctx_params, compress_params);
-+	ZSTD_CCtxParams_registerSequenceProducer(&cctx_params, NULL, dummy_external_sequence_producer);
-+	return ZSTD_estimateCCtxSize_usingCCtxParams(&cctx_params);
-+}
-+EXPORT_SYMBOL(zstd_cctx_workspace_bound_with_ext_seq_prod);
-+
-+size_t zstd_cstream_workspace_bound_with_ext_seq_prod(const zstd_compression_parameters *compress_params)
-+{
-+	ZSTD_CCtx_params cctx_params;
-+	init_cctx_params_from_compress_params(&cctx_params, compress_params);
-+	ZSTD_CCtxParams_registerSequenceProducer(&cctx_params, NULL, dummy_external_sequence_producer);
-+	return ZSTD_estimateCStreamSize_usingCCtxParams(&cctx_params);
-+}
-+EXPORT_SYMBOL(zstd_cstream_workspace_bound_with_ext_seq_prod);
-+
-+#endif /* !__GENKSYMS__ */
-+
- zstd_cctx *zstd_init_cctx(void *workspace, size_t workspace_size)
- {
- 	if (workspace == NULL)
-@@ -209,5 +267,25 @@ size_t zstd_end_stream(zstd_cstream *cstream, zstd_out_buffer *output)
+@@ -209,5 +215,25 @@ size_t zstd_end_stream(zstd_cstream *cstream, zstd_out_buffer *output)
  }
  EXPORT_SYMBOL(zstd_end_stream);
  
