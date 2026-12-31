@@ -126,10 +126,10 @@ Paths in the 5.10 sections above are now under `patches/android12-5.10/` and
 ## 6.1 (`android14-6.1-lts`, 6.1.196, KMI generation 11)
 
 The 6.1 baseline was validated against the pinned ACK commit
-(`f7576cf5aecb`): config fragments and `check-config.sh` pass all 38
+(`f7576cf5aecb`): config fragments and `check-config.sh` pass all 39
 assertions, and the baseline CI build passes full compilation, BTF and the STG
-KMI gate. The pre-reflex 5.10 parity backports are now in the series and
-await CI validation; no 6.1 device boot has been recorded yet.
+KMI gate. The pre-reflex 5.10 parity backports and Reflex are now in the
+series and await CI validation; no 6.1 device boot has been recorded yet.
 
 ### Included baseline
 
@@ -175,7 +175,9 @@ await CI validation; no 6.1 device boot has been recorded yet.
    - `0066-cpuset-v2-mode-cache.patch` (cpuset v2-mode cache; the remaining
      `0190` fix, other 0190 parts are already present)
    - `0068-lib-zstd-upgrade-v1.5.7.patch` (zstd 1.5.7 split-layout upgrade)
-   The baseline Kleaf `kernel_aarch64_config` validates all 38 config
+   - `0070-cpufreq-reflex-6.1.patch` (Reflex CPUFreq governor 0.4.0, opt-in;
+     6.1 effective_cpu_util/clamp helper adaptation)
+   The baseline Kleaf `kernel_aarch64_config` validates all 39 config
    assertions; current series CI and device validation are pending.
 
 ### Verified kABI inventory (6.1.196)
@@ -199,8 +201,7 @@ prefer `ANDROID_KABI_USE()`/`_ANDROID_KABI_REPLACE()`, document
 
 ### Remaining 6.1 ports
 
-- BORE 7.0.0 (needs an EEVDF adaptation; the 5.10 patch is CFS-specific) and
-  Reflex CPUFreq governor.
+- BORE 7.0.0 (needs an EEVDF adaptation; the 5.10 patch is CFS-specific).
 - Container security fixes 0190: overlayfs and nf_log parts are already in
   the 6.1 tree; the cpuset v2-mode fix is ported as `0066`.
 
@@ -244,13 +245,15 @@ because 6.12's `RUST` Kconfig depends on `!LTO` when `DEBUG_INFO_BTF=y`.
    `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` (`0020`), BBRv3 + PLB (`0030`,
    with `union tcp_cc_info` size pinned by `0035`), NTSync (`0040`), ADIOS
    (`0050`), Droidspaces/config fragments.
-3. **Pre-reflex backports** — `0066-cpuset-v2-mode-cache.patch` and
-   `0068-lib-zstd-upgrade-v1.5.7.patch`. XZ ARM64 BCJ, arm64 pgtables,
-   clk hashtable, LZO safe compressor, CMA-skip reclaim, binder dbitmap,
-   `futex_waitv`, MGLRU and the overlayfs/nf_log container fixes are already
-   upstream in 6.12.
+3. **Pre-reflex backports and Reflex** — `0066-cpuset-v2-mode-cache.patch`,
+   `0068-lib-zstd-upgrade-v1.5.7.patch` and `0070-cpufreq-reflex-6.12.patch`
+   (Reflex governor 0.4.0, opt-in; 6.12 effective_cpu_util and RCU Energy
+   Model adaptation). XZ ARM64 BCJ, arm64 pgtables, clk hashtable, LZO safe
+   compressor, CMA-skip reclaim, binder dbitmap, `futex_waitv`, MGLRU and the
+   overlayfs/nf_log container fixes are already upstream in 6.12.
 4. **CI status** — baseline compile, config assertions, BTF and STG KMI
    passed with stock Clang 19; the current pre-reflex series CI and any
    on-device validation are pending.
 
-Remaining 6.12 gaps: BORE 7.0.0 (needs an EEVDF port) and Reflex CPUFreq.
+Remaining 6.12 gaps: BORE 7.0.0 (needs an EEVDF port). Reflex CPUFreq is
+included as `0070-cpufreq-reflex-6.12.patch`.

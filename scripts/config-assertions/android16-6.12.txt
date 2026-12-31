@@ -61,3 +61,6 @@ CONFIG_ANDROID_BINDER_IPC_RUST=m
 
 # Gaming (patch 0020)
 CONFIG_MAX_MAP_COUNT_DEFAULT=1048576
+
+# Reflex CPUFreq governor (patch 0070), built in, opt-in per policy
+CONFIG_CPU_FREQ_GOV_REFLEX=y

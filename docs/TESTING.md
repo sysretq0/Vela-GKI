@@ -10,7 +10,8 @@ security fixes (0190). Reflex 0.4.0 (0200) was subsequently tested on device
 by the maintainer. The post-v2.2.0 patch/CI cleanup commits (f960572, 80f5515)
 are static/preflight-verified only; their CI build/device retest is pending.
 The 6.1 and 6.12 trees have CI builds (6.12 with stock Clang 19) but no
-on-device boot test yet; the latest pre-reflex parity batch is pending CI.
+on-device boot test yet; the latest pre-reflex parity batch and Reflex
+governor are pending CI.
 
 ### Device validation results (reported on device, 2026-12-29)
 
@@ -159,10 +160,10 @@ required before calling a build good.
 Status: the 6.1 bootstrap, Kleaf workspace, config assertions, full compile,
 BTF and STG KMI check have passed CI. The pre-reflex 5.10 parity backports
 (clk hashtable `0060`, XZ ARM64 BCJ `0062`, arm64 pgtables `0064`, cpuset fix
-`0066`, zstd 1.5.7 `0068`) are now in the series; their latest CI validation
-is pending and **no 6.1 device boot has been recorded yet**. LZO safe
-compressor, CMA skip, `futex_waitv`, MGLRU, binder dbitmap and FUSE-BPF are
-upstream in 6.1. BORE and Reflex are not ported.
+`0066`, zstd 1.5.7 `0068`) and Reflex `0070` are now in the series; their
+latest CI validation is pending and **no 6.1 device boot has been recorded
+yet**. LZO safe compressor, CMA skip, `futex_waitv`, MGLRU, binder dbitmap
+and FUSE-BPF are upstream in 6.1. BORE is not ported.
 
 ## 6.12 (`android16-6.12`) boot checklist
 
@@ -176,7 +177,8 @@ the series; latest CI validation is pending and **no 6.12 device boot has been
 recorded yet**. LTO is forced to `none` because 6.12's Kconfig disables Rust
 when BTF and LTO are both enabled. Clang 24 is intentionally not used: its
 DWARF sharing exposes legacy `gendwarfksyms` comma differences and fixing the
-script changes 103 STG CRCs; stock Clang 19 matches the STG ABI.
+script changes 103 STG CRCs; stock Clang 19 matches the STG ABI. Reflex
+`0070` is also in the series (opt-in per policy).
 
 - `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…` on manual/local
   builds and `…-Vela-GKI` on tagged builds; confirm no `-maybe-dirty`.

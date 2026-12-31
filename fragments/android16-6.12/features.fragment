@@ -27,5 +27,8 @@ CONFIG_NTSYNC=y
 CONFIG_MQ_IOSCHED_ADIOS=y
 # CONFIG_MQ_IOSCHED_DEFAULT_ADIOS is not set
 
+# Reflex CPUFreq governor (patch 0070); built in, opt-in per policy
+CONFIG_CPU_FREQ_GOV_REFLEX=y
+
 # vm.max_map_count default for Wine/Proton/Winlator (patch 0020)
 CONFIG_MAX_MAP_COUNT_DEFAULT=1048576

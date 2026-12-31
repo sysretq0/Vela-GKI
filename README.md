@@ -83,6 +83,8 @@ remaining matrix.
   upgrade. LZO safe compressor (CVE-2025-38068), CMA-skip reclaim, binder
   descriptor bitmap, `futex_waitv`, MGLRU and FUSE-BPF are already upstream in
   6.1; FUSE-BPF stays off by default
+- Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; 6.1 helper
+  adaptation of the 5.10 patch)
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -95,9 +97,9 @@ remaining matrix.
 - Same AnyKernel3 flow (`anykernel/android14-6.1.sh`), slot-aware boot install
 
 Still not ported to 6.1: BORE 7.0.0 (the 5.10 patch is CFS-only and 6.1 uses
-EEVDF) and Reflex CPUFreq. The container overlayfs and nf_log parts of 0190
-are already present in 6.1; only its cpuset v2-mode fix was missing and is now
-included. See `docs/ROADMAP.md`.
+EEVDF). The container overlayfs and nf_log parts of 0190 are already present
+in 6.1; only its cpuset v2-mode fix was missing and is now included. See
+`docs/ROADMAP.md`.
 
 ### 6.12 baseline (`android16-6.12`)
 
@@ -120,6 +122,8 @@ included. See `docs/ROADMAP.md`.
   global-lookup hashtable, LZO safe compressor, CMA-skip reclaim, binder
   descriptor bitmap, `futex_waitv`, MGLRU and FUSE-BPF are already upstream
   in 6.12; the overlayfs and nf_log parts of 0190 are also already present
+- Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; 6.12 helper and
+  Energy Model adaptation)
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
   `gki/aarch64/abi.stg`
 
