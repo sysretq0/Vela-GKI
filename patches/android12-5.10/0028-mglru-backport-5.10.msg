@@ -27,5 +27,8 @@ reparenting refactors are not included; see docs/MGLRU.md.
 GENKSYMS-USE: hides appended MGLRU members/includes from genksyms so
 existing exported symbol CRCs stay unchanged; state is appended to internal
 containers or held out-of-line (mm->lru_gen via ANDROID_KABI_USE slot 1).
-See docs/MGLRU.md: verify with a full-LTO build and struct-offset comparison
-before extending the guard to ABI-visible types.
+Audit: docs/MGLRU.md records the 2026-12-31 BTF-vs-stock ABI XML
+struct-offset audit (CI run 52984820640, commit e95e172). All existing
+member offsets and task_struct/mm_struct sizes are unchanged; growth is
+only appended state in internal mem_cgroup_per_node/pglist_data/reclaim_state.
+Re-run that audit before extending the guard to ABI-visible types.

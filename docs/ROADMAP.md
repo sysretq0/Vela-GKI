@@ -161,7 +161,8 @@ series and await CI validation; no 6.1 device boot has been recorded yet.
    provenance in the `.msg` files:
    - `0030-bbrv3-backport-6.1.patch` (BBRv3 + PLB, fatalcoder524; manual
      `__GENKSYMS__` guards keep tcp_sock/tcp_skb_cb/rate_sample/enum layouts
-     stock, documented with a `GENKSYMS-USE:` rationale; no KABI reserve slot)
+     stock for genksyms, documented with a `GENKSYMS-USE:` rationale; 6.1 has
+     no gendwarfksyms, so the guards are effective; no KABI reserve slot)
    - `0040-ntsync-backport-6.1.patch` (ntsync base by Elizabeth Figura +
      android14-6.1 Kconfig/Makefile wiring, built in via `CONFIG_NTSYNC=y`)
    - `0050-adios-iosched-6.1.patch` (ADIOS 4.0.0-rc1 by Masahito Suzuki,

@@ -54,12 +54,38 @@ reclaim/migration, `memcg_lru` locking, and several protection/watermark
 and accounting corrections from 2023-2026 mainline are still missing.
 
 The ABI-restoration approach relies on `#ifndef __GENKSYMS__` hiding and
-keeping affected layouts compatible; it must be checked with a full LTO
-build, strict KMI gate, struct-offset comparison against stock
-android12-5.10, and real-device testing with zram/swap and memcg activity.
+keeping affected layouts compatible. 5.10 builds CRCs with genksyms, so
+the guards are effective there; the audit above records the offset check
+against stock. Re-run that audit (and a full LTO build) before extending
+the guard to any additional ABI-visible type.
 
 If MGLRU causes reclaim or cgroup problems, disable it at runtime with
 `echo 0 > /sys/kernel/mm/lru_gen/enabled` and report a dmesg trace.
+
+## ABI / layout audit
+
+Audited 2026-12-31 against the CI-built 5.10 `vmlinux` `.BTF` (run
+52984820640, commit `e95e172`) and the stock android12-5.10 ABI XML at
+pin `5d61024e` (`android/abi_gki_aarch64.xml`):
+
+| struct | stock | Vela | offset check |
+|---|---:|---:|---|
+| `task_struct` | 4736 B | 4736 B | all named offsets unchanged; `in_lru_fault` is bit 11336 in the existing bitfield padding before `atomic_flags` (bit 11392); slot 6 is the SYSVIPC pointer at its existing offset |
+| `mm_struct` | 952 B | 952 B | `ANDROID_KABI_USE(1, lru_gen)` replaces reserve slot 1; no size/offset change |
+| `lruvec` | 136 B | 136 B | unchanged |
+| `mem_cgroup` | 2944 B | 2944 B | unchanged |
+| `page` | 64 B | 64 B | unchanged layout |
+| `mem_cgroup_per_node` | 648 B | 1736 B (+1088) | every existing member offset unchanged; `lrugen`/`mm_state`/`mm_list` appended at bits 5184/12736/13696 |
+| `pglist_data` | 5696 B | 6912 B (+1216) | every existing member offset unchanged; `mm_walk`/`lrugen`/`mm_state` appended at bits 45504/46784/54336 |
+| `reclaim_state` | 8 B | 16 B (+8) | `reclaimed_slab` still at offset 0; `mm_walk` appended at bit 64 |
+
+Conclusion: no existing member offset moved or shrank; the `task_struct`
+and `mm_struct` ABI layouts are unchanged; the only growth is appended MGLRU
+state in internal node/reclaim structs, hidden from genksyms by the documented
+guards. Full CI build and strict KMI gate pass; device testing was reported
+on 2026-12-29. The remaining documented risk is a vendor module that embeds
+or allocates `mem_cgroup_per_node`, `pglist_data`, or `reclaim_state` by
+value (they are internal MM containers and no stock module is expected to).
 
 ## Device status
 

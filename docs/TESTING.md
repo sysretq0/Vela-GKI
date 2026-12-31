@@ -155,6 +155,14 @@ on 5.10, 8933 STG symbols on 6.1), checks the kernel release string, and
 packages a pinned AnyKernel3 with a SHA-256 checksum. Device testing is still
 required before calling a build good.
 
+CRC mechanism note: 5.10 and 6.1 build CRCs with genksyms (`scripts/gendwarfksyms`
+is absent from 6.1 and `CONFIG_GENDWARFKSYMS` does not exist there), so
+manual `__GENKSYMS__` guards genuinely hide types from the CRC input; the
+`.stg` file on 6.1 is only the stock ABI symbol/CRC baseline. 6.12 uses
+gendwarfksyms, which reads DWARF and ignores `__GENKSYMS__` guards (so layout
+hiding there must use `ANDROID_KABI_*`/STG mechanisms or leave the type
+opaque, as the 6.12 zstd patch does).
+
 ## 6.1 (`android14-6.1`) boot checklist
 
 Status: the 6.1 bootstrap, Kleaf workspace, config assertions, full compile,
