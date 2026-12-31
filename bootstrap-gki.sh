@@ -302,7 +302,7 @@ if [ "${KLEAF_BZLMOD:-0}" = "1" ]; then
   # bzlmod local overrides + Kleaf tool/prebuilt repos used by
   # //common:kernel_aarch64 on main-kernel-2025.
   clone prebuilts/build-tools platform/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
-  clone prebuilts/clang-tools platform/prebuilts/clang-tools "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/clang-tools platform/prebuilts/clang-tools "${CLANG_TOOLS_BRANCH:-$KLEAF_BUILD_BRANCH}"
   clone prebuilts/kernel-build-tools kernel/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
   clone prebuilts/jdk/jdk11 platform/prebuilts/jdk/jdk11 "$KLEAF_BUILD_BRANCH"
   clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \

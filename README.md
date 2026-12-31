@@ -91,8 +91,9 @@ default. See `docs/ROADMAP.md`.
 - Linux 6.12.123 ACK (`android16-6.12-lts`, KMI generation 7), built with the
   `main-kernel-2025` Kleaf bzlmod workspace and Vela's Clang r639965 (stock
   r536225 overridden in `common/build.config.constants`)
-- Rust 1.82.0.p2 and `prebuilts/clang-tools` bindgen provisioned;
-  `CONFIG_RUST=y` and `CONFIG_ANDROID_BINDER_IPC_RUST=m` build `rust_binder.ko`;
+- Rust 1.82.0.p2 and `prebuilts/clang-tools` bindgen 0.72.1 (main-kernel-2026;
+  0.69.5 mishandles libclang >= 22) provisioned; `CONFIG_RUST=y` and
+  `CONFIG_ANDROID_BINDER_IPC_RUST=m` build `rust_binder.ko`;
   `CONFIG_RUST_INLINE_HELPERS` is off due the Clang 24/rustc LLVM 19 mismatch
 - NDK r27 sysroot (r30/r29/r28 lack the android31 sysroot crt objects needed
   by Kleaf's `ndk.BUILD`)
