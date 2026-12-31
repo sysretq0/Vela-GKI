@@ -339,13 +339,22 @@ jobs:
       - name: ccache statistics
         if: always()
         run: |
-          ccache --show-stats -v | tee ccache-stats.txt
-          {
-            echo "### ccache stats ($GKI_VERSION)"
-            echo '```'
-            ccache --show-stats -v
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$GKI_VERSION" = "android12-5.10" ]; then
+            ccache --show-stats -v | tee ccache-stats.txt
+            {
+              echo "### ccache stats ($GKI_VERSION)"
+              echo '```'
+              ccache --show-stats -v
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            {
+              echo "### ccache stats ($GKI_VERSION)"
+              echo '```'
+              echo "ccache is not used for $GKI_VERSION: Kleaf (Bazel) builds do not use ccache; only the 5.10 legacy build does."
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Save ccache
         if: always() && env.GKI_VERSION == 'android12-5.10' && steps.ccache-restore.outputs.cache-hit != 'true'
