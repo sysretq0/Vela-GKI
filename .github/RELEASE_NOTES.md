@@ -1,14 +1,41 @@
 # Vela-GKI @TAG@
 
-A custom Android GKI 5.10 kernel built with Clang 24, keeping the stock
-Android 12-5.10 generation-9 KMI so existing vendor modules continue to
-load. Flashing replaces only the boot kernel; vendor and system
-partitions stay untouched.
+A custom Android GKI kernel tree supporting two ACK baselines:
+
+- **Android 12-5.10** — stock Android 12-5.10 generation-9 KMI, built with
+  Clang 24 and the legacy `build/build.sh` backend.
+- **Android 14-6.1 (new, prerelease)** — stock Android 14-6.1 generation-11
+  KMI, built with Kleaf, Clang r639965 and the NDK r26 sysroot.
+
+Flashing replaces only the boot kernel; vendor and system partitions stay
+untouched.
 
 **Kernel:** `@KREL@`
-**KMI:** android12-9 (stock GKI symbol list preserved)
+**KMI:** android12-9 (5.10) or android14-11 (6.1), stock GKI symbol list
+preserved
 
-## Highlights
+## Release status
+
+This release is a **prerelease** for the 6.1 work. CI builds both kernel
+series and runs each series' KMI gate; 6.1 passes full kernel compilation,
+config assertions, BTF verification and the STG KMI check
+(`android/abi_gki_aarch64.stg`), but it has **not yet been booted or tested
+on a 6.1 device**. Treat 6.1 as experimental until on-device validation is
+recorded.
+
+The 5.10 tree remains the device-tested baseline. `v2.2.0` booted successfully
+on device: BBRv3, Droidspaces, Android 17 QPR2 BPF compatibility and MGLRU
+worked well, and the clk lookup made boot noticeably faster. ADIOS 4.0.0-rc1
+was tested on device (`sdc` switched to `adios`, `adios_version` reports
+`4.0.0-rc1`) and remains opt-in with the stock scheduler as default. Reflex
+0.4.0 was tested on device by the maintainer; BORE showed higher heat and is
+off by default. The post-v2.2.0 patch/CI cleanup commits pass full CI builds;
+their device retest is still pending. Remaining feature checks are in
+`docs/TESTING.md`. nftables is intentionally not enabled on 5.10 because
+`CONFIG_NF_TABLES` changes `struct net` layout and causes 760 KMI CRC
+mismatches.
+
+## 5.10 highlights
 
 - **BORE 7.0.x scheduler (optional, off by default)** - burst-oriented CFS
   backport (including the 7.0.1 RCU-safe children-walk fix) compiled in but
@@ -67,31 +94,43 @@ partitions stay untouched.
   pahole downloads, package/SHA-256 validation, and ccache retention limited
   to the 2 newest entries per branch.
 
-`v2.2.0` booted successfully on device. Device-tested results: BBRv3 worked
-great, Droidspaces worked, Android 17 QPR2 BPF compatibility worked, MGLRU
-worked well, and the clk lookup made boot noticeably faster; BORE showed higher
-heat and is off by default. ADIOS 4.0.0-rc1 was tested on device (`sdc` switched
-to `adios`, `adios_version` reports `4.0.0-rc1`) and remains opt-in with the
-stock scheduler as default. Reflex 0.4.0 was tested on device by the
-maintainer. The max_map_count default, binder descriptor bitmap and container
-security fixes are included; the post-v2.2.0 patch/CI cleanup commits are
-static/preflight-checked only and remain to be retested in CI/device. Remaining
-feature-specific checks are in `docs/TESTING.md`. nftables is intentionally
-not enabled because
-`CONFIG_NF_TABLES` changes `struct net` layout and causes 760 KMI CRC
-mismatches.
+## 6.1 highlights (new, prerelease)
+
+- **Linux 6.1.196 ACK** (`android14-6.1-lts`, KMI generation 11) built with
+  Kleaf and AOSP Clang r639965. The NDK sysroot is pinned to **r26**: r27+
+  bionic headers conflict with 6.1's exported `struct sigaction` in the UAPI
+  header test.
+- **BBRv3 + PLB by default**, NTSync (`/dev/ntsync`), and ADIOS 4.0.0-rc1
+  (built in, opt-in; stock scheduler remains default).
+- **MGLRU, POSIX message queues, BTF, WireGuard and policy routing** are
+  stock in 6.1 and enabled/retained as part of the baseline.
+- **Droidspaces support** - SYSVIPC, IPC/PID/UTS/user namespaces, devtmpfs,
+  macvlan and tmpfs ACL/xattr. `CONFIG_SYSVIPC` is kept KABI-safe by packing
+  its state into one reserved `task_struct` slot (slot 6), leaving the
+  exported symbol and layout unchanged.
+- **`vm.max_map_count` default 1048576** via `CONFIG_MAX_MAP_COUNT_DEFAULT`.
+- **Same release shape and installer** — padded shallow-clone count in
+  `uname -r` (`6.1.196-android14-11-000NN-g<hash>`, `-Vela-GKI` on tagged
+  releases) and a slot-aware AnyKernel3 zip (`anykernel/android14-6.1.sh`).
+- **Not yet ported to 6.1** - BORE 7.0.0, Reflex CPUFreq, container security
+  backports, clk hashtable, and zstd/LZO/XZ/arm64-mm/CMA backports. Futex_waitv,
+  MGLRU, binder dbitmap and FUSE-BPF are already upstream in 6.1; FUSE-BPF
+  stays off by default.
 
 ## Install
 
 1. Download `Vela-GKI-@TAG@-AnyKernel3.zip`.
 2. Flash it with Kernel Flasher (AnyKernel3 mode) or another
    AnyKernel3-compatible flasher. Keep a backup of your stock boot image.
-   The installer verifies the target boot image is a 5.10 `android12-9`
-   KMI kernel; if you intentionally need a 5.10-only override, add an empty
-   `allow-any-5.10` file to the zip root.
+   The installer verifies the target boot image matches the package's kernel
+   series and KMI (`android12-9` for 5.10, `android14-11` for 6.1); if you
+   intentionally need an override, add an empty `allow-any-5.10` or
+   `allow-any-6.1` file to the zip root.
 3. Reboot and verify with `adb shell uname -r` - it should report `@KREL@`.
 
 ## Quick checks
+
+### 5.10
 
 - `uname -r` reports `@KREL@`.
 - `/sdcard` read/write works, and display, touch, Wi-Fi and vendor modules
@@ -108,6 +147,22 @@ mismatches.
 - If using Droidspaces, open Settings -> Requirements -> Check Requirements;
   all mandatory probes and the optional namespaces/network/tmpfs probes
   should pass (`--cpus`/`--pids-limit` remain unavailable by design).
+
+### 6.1
+
+- `uname -r` reports `@KREL@` (6.1 device).
+- Stock vendor modules load without `disagrees about version of symbol`
+  errors; display, touch and Wi-Fi work normally.
+- `cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`;
+  `/sys/kernel/btf/vmlinux` exists and is readable.
+- `cat /proc/sys/vm/max_map_count` reports `1048576`;
+  `ls -l /dev/ntsync` shows the NTSync device; `ls /proc/self/ns/ipc` and
+  `ls /proc/sysvipc` work.
+- `cat /sys/block/<dev>/queue/scheduler` includes `adios` (default remains
+  the stock scheduler).
+- Droidspaces requirement probes pass (namespaces, devtmpfs, macvlan, tmpfs
+  ACL/xattr, IPv6 NAT); report any 6.1-specific issues before relying on this
+  build as stable.
 
 ## Assets
 
