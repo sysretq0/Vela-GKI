@@ -10,7 +10,10 @@ A custom Android GKI kernel tree supporting two ACK baselines:
 Flashing replaces only the boot kernel; vendor and system partitions stay
 untouched.
 
-**Kernel:** `@KREL@`
+**Kernels:**
+- 5.10: `@KREL_5_10@`
+- 6.1: `@KREL_6_1@`
+
 **KMI:** android12-9 (5.10) or android14-11 (6.1), stock GKI symbol list
 preserved
 
@@ -119,20 +122,23 @@ mismatches.
 
 ## Install
 
-1. Download `Vela-GKI-@TAG@-AnyKernel3.zip`.
+1. Download the package for your kernel series:
+   `Vela-GKI-@TAG@-5.10-AnyKernel3.zip` or
+   `Vela-GKI-@TAG@-6.1-AnyKernel3.zip`.
 2. Flash it with Kernel Flasher (AnyKernel3 mode) or another
    AnyKernel3-compatible flasher. Keep a backup of your stock boot image.
    The installer verifies the target boot image matches the package's kernel
    series and KMI (`android12-9` for 5.10, `android14-11` for 6.1); if you
    intentionally need an override, add an empty `allow-any-5.10` or
    `allow-any-6.1` file to the zip root.
-3. Reboot and verify with `adb shell uname -r` - it should report `@KREL@`.
+3. Reboot and verify with `adb shell uname -r` - it should report
+   `@KREL_5_10@` on 5.10 or `@KREL_6_1@` on 6.1.
 
 ## Quick checks
 
 ### 5.10
 
-- `uname -r` reports `@KREL@`.
+- `uname -r` reports `@KREL_5_10@`.
 - `/sdcard` read/write works, and display, touch, Wi-Fi and vendor modules
   behave normally.
 - `cat /proc/sys/kernel/sched_bore` reports `0` (default off); opt in with
@@ -150,7 +156,7 @@ mismatches.
 
 ### 6.1
 
-- `uname -r` reports `@KREL@` (6.1 device).
+- `uname -r` reports `@KREL_6_1@` (6.1 device).
 - Stock vendor modules load without `disagrees about version of symbol`
   errors; display, touch and Wi-Fi work normally.
 - `cat /proc/sys/net/ipv4/tcp_congestion_control` reports `bbr3`;
@@ -166,7 +172,10 @@ mismatches.
 
 ## Assets
 
-- `Vela-GKI-@TAG@-AnyKernel3.zip` - flashable kernel package
+- `Vela-GKI-@TAG@-5.10-AnyKernel3.zip` - 5.10 flashable kernel package
+  (android12-9 KMI)
+- `Vela-GKI-@TAG@-6.1-AnyKernel3.zip` - 6.1 flashable kernel package
+  (android14-11 KMI, prerelease)
 
 Raw kernel artifacts (`Image`, `System.map`, ABI/KMI files, kernel
 headers) are kept in the workflow run's build artifacts and are not

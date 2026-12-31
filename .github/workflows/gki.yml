@@ -57,6 +57,12 @@ env:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        gki_version: ${{ fromJSON(github.ref_type == 'tag' && '["android12-5.10","android14-6.1"]' || format('["{0}"]', inputs.gki_version || 'android12-5.10')) }}
+    env:
+      GKI_VERSION: ${{ matrix.gki_version }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
@@ -373,29 +379,45 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Download dist artifact
+      - name: Download 5.10 dist artifact
         uses: actions/download-artifact@v6
         with:
-          name: Vela-GKI-${{ env.GKI_VERSION }}-dist
-          path: dist
+          name: Vela-GKI-android12-5.10-dist
+          path: dist/android12-5.10
 
-      - name: Download AnyKernel3 artifact
+      - name: Download 6.1 dist artifact
         uses: actions/download-artifact@v6
         with:
-          name: Vela-GKI-${{ env.GKI_VERSION }}-AnyKernel3
-          path: ak3zip
+          name: Vela-GKI-android14-6.1-dist
+          path: dist/android14-6.1
+
+      - name: Download 5.10 AnyKernel3 artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: Vela-GKI-android12-5.10-AnyKernel3
+          path: ak3zip/android12-5.10
+
+      - name: Download 6.1 AnyKernel3 artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: Vela-GKI-android14-6.1-AnyKernel3
+          path: ak3zip/android14-6.1
 
       - name: Prepare release assets
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
-          KREL="$(cat dist/kernel.release)"
-          (cd ak3zip && sha256sum -c "Vela-GKI-${GKI_VERSION}-AnyKernel3.zip.sha256")
+          KREL_5_10="$(cat dist/android12-5.10/kernel.release)"
+          KREL_6_1="$(cat dist/android14-6.1/kernel.release)"
+          (cd ak3zip/android12-5.10 && sha256sum -c "Vela-GKI-android12-5.10-AnyKernel3.zip.sha256")
+          (cd ak3zip/android14-6.1 && sha256sum -c "Vela-GKI-android14-6.1-AnyKernel3.zip.sha256")
           mkdir -p release
-          cp "ak3zip/Vela-GKI-${GKI_VERSION}-AnyKernel3.zip" "release/Vela-GKI-${TAG}-AnyKernel3.zip"
+          cp "ak3zip/android12-5.10/Vela-GKI-android12-5.10-AnyKernel3.zip" "release/Vela-GKI-${TAG}-5.10-AnyKernel3.zip"
+          cp "ak3zip/android14-6.1/Vela-GKI-android14-6.1-AnyKernel3.zip" "release/Vela-GKI-${TAG}-6.1-AnyKernel3.zip"
           NOTES="${RUNNER_TEMP}/NOTES.md"
           sed -e "s|@TAG@|${TAG}|g" \
-              -e "s|@KREL@|${KREL}|g" \
+              -e "s|@KREL_5_10@|${KREL_5_10}|g" \
+              -e "s|@KREL_6_1@|${KREL_6_1}|g" \
               -e "s|@REPO@|${GITHUB_REPOSITORY}|g" \
               .github/RELEASE_NOTES.md > "${NOTES}"
 
