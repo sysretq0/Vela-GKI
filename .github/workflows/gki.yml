@@ -332,11 +332,11 @@ jobs:
           cat "out/${{ env.GKI_VERSION }}/dist/kernel.release"
 
       - name: ccache statistics
-        if: always() && env.GKI_VERSION == 'android12-5.10'
+        if: always()
         run: |
           ccache --show-stats -v | tee ccache-stats.txt
           {
-            echo '### ccache stats'
+            echo "### ccache stats ($GKI_VERSION)"
             echo '```'
             ccache --show-stats -v
             echo '```'
