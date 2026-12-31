@@ -1,0 +1,27 @@
+diff --git a/kernel/cgroup/cpuset.c b/kernel/cgroup/cpuset.c
+index 16777f4..11ffbf3 100644
+--- a/kernel/cgroup/cpuset.c
++++ b/kernel/cgroup/cpuset.c
+@@ -288,10 +288,12 @@ static inline void check_insane_mems_config(nodemask_t *nodes)
+  * requested and won't be changed by hotplug events. Only the effective
+  * cpus or mems will be affected.
+  */
++static bool cpuset_v2_mode;
++
+ static inline bool is_in_v2_mode(void)
+ {
+ 	return cgroup_subsys_on_dfl(cpuset_cgrp_subsys) ||
+-	      (cpuset_cgrp_subsys.root->flags & CGRP_ROOT_CPUSET_V2_MODE);
++	      READ_ONCE(cpuset_v2_mode);
+ }
+ 
+ static inline bool cpuset_is_populated(struct cpuset *cs)
+@@ -3174,6 +3176,8 @@ static void cpuset_bind(struct cgroup_subsys_state *root_css)
+ 	mutex_lock(&cpuset_mutex);
+ 	spin_lock_irq(&callback_lock);
+ 
++	WRITE_ONCE(cpuset_v2_mode,
++		   !!(cpuset_cgrp_subsys.root->flags & CGRP_ROOT_CPUSET_V2_MODE));
+ 	if (is_in_v2_mode()) {
+ 		cpumask_copy(top_cpuset.cpus_allowed, cpu_possible_mask);
+ 		top_cpuset.mems_allowed = node_possible_map;
