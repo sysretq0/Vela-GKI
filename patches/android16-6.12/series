@@ -2,7 +2,9 @@
 0010-sysvipc-single-slot.patch include/linux/sched.h: keep task_struct KABI when CONFIG_SYSVIPC=y with one slot
 0020-max-map-count-default.patch mm: make the default vm.max_map_count configurable
 0030-bbrv3-backport-6.12.patch net: tcp: backport BBRv3 + PLB to android16-6.12
+0035-bbrv3-pin-tcp-cc-info-size.patch net: tcp: pin union tcp_cc_info size for BBRv3 KABI
 0040-ntsync-enable-6.12.patch misc: enable NTSync on 6.12
 0050-adios-iosched-6.12.patch block: add ADIOS (Adaptive Deadline I/O Scheduler) 4.0.0-rc1 to 6.12
 0060-export-ipc-ns-for-rust-binder.patch ipc: export init_ipc_ns and put_ipc_ns for the Rust Binder module
-0065-kabi-pin-bus-type-clang24.patch android_kabi: pin bus_type/mdio_device type strings for Clang 24 gendwarfksyms
+0062-gendwarfksyms-reentrant-list-cache.patch gendwarfksyms: fix cached list item state for reentrant type expansion
+0065-kabi-legacy-gendwarfksyms-strings.patch kabi: preserve stock Clang 19 gendwarfksyms strings for ABI-sensitive TUs

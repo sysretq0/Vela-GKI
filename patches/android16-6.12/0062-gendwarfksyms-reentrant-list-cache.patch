@@ -1,0 +1,26 @@
+diff --git a/scripts/gendwarfksyms/dwarf.c b/scripts/gendwarfksyms/dwarf.c
+index 13ea7bf1a..e1c9ac1bc 100644
+--- a/scripts/gendwarfksyms/dwarf.c
++++ b/scripts/gendwarfksyms/dwarf.c
+@@ -896,6 +896,21 @@ static int process_type(struct state *state, struct die *parent, Dwarf_Die *die)
+ 		die_debug_g("cached addr %p tag %x -- %s", die->addr, tag,
+ 			    die_state_name(cache->state));
+ 
++		/*
++		 * A cached list item still occupies a slot in its parent
++		 * container. Its leading comma is stored in its own cached
++		 * fragments, but first_list_item tracks the parent state and
++		 * must be updated here too, or a reentrant/partially cached
++		 * container would treat the next sibling as first and drop
++		 * its comma.
++		 */
++		if (state && (tag == DW_TAG_formal_parameter ||
++			      tag == DW_TAG_member ||
++			      tag == DW_TAG_variant ||
++			      tag == DW_TAG_variant_part ||
++			      tag == DW_TAG_enumerator))
++			state->first_list_item = false;
++
+ 		process_cached(state, cache, die);
+ 		die_map_add_die(parent, cache);
+ 

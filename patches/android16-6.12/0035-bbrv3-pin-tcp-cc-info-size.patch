@@ -1,0 +1,10 @@
+diff --git a/include/uapi/linux/inet_diag.h b/include/uapi/linux/inet_diag.h
+index 91a96ce96..a216f0b4b 100644
+--- a/include/uapi/linux/inet_diag.h
++++ b/include/uapi/linux/inet_diag.h
+@@ -262,4 +262,5 @@ union tcp_cc_info {
+ 	struct tcp_dctcp_info	dctcp;
+ 	struct tcp_bbr_info	bbr;
+ };
++ANDROID_KABI_BYTE_SIZE(tcp_cc_info, 20);
+ #endif /* _UAPI_INET_DIAG_H_ */
