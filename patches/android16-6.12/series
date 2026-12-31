@@ -4,3 +4,4 @@
 0030-bbrv3-backport-6.12.patch net: tcp: backport BBRv3 + PLB to android16-6.12
 0040-ntsync-enable-6.12.patch misc: enable NTSync on 6.12
 0050-adios-iosched-6.12.patch block: add ADIOS (Adaptive Deadline I/O Scheduler) 4.0.0-rc1 to 6.12
+0060-export-ipc-ns-for-rust-binder.patch ipc: export init_ipc_ns and put_ipc_ns for the Rust Binder module
