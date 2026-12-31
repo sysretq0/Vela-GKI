@@ -211,6 +211,16 @@ jobs:
             ccache-gki-${{ runner.os }}-${{ github.ref_name }}-
             ccache-gki-${{ runner.os }}-
 
+      - name: Restore Kleaf Bazel disk cache
+        id: disk-cache-restore
+        if: env.GKI_VERSION != 'android12-5.10'
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/bazel-disk-cache
+          key: kleaf-bazel-disk-${{ env.GKI_VERSION }}-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            kleaf-bazel-disk-${{ env.GKI_VERSION }}-${{ runner.os }}-
+
       - name: Configure ccache
         if: env.GKI_VERSION == 'android12-5.10'
         run: |
@@ -323,6 +333,7 @@ jobs:
           GKI_VERSION: ${{ env.GKI_VERSION }}
           LTO: ${{ startsWith(github.ref, 'refs/tags/v') && 'full' || inputs.lto || 'thin' }}
           CCACHE: ${{ env.GKI_VERSION == 'android12-5.10' && '1' || '0' }}
+          KLEAF_DISK_CACHE: ${{ runner.temp }}/bazel-disk-cache
           VELA_GKI_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '0' }}
         run: ./scripts/build-gki.sh
 
@@ -348,13 +359,42 @@ jobs:
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           else
+            CACHE="${{ runner.temp }}/bazel-disk-cache"
+            SIZE="missing"
+            FILES="0"
+            if [ -d "$CACHE" ]; then
+              SIZE="$(du -sh "$CACHE" | cut -f1)"
+              FILES="$(find "$CACHE" -type f | wc -l)"
+            fi
             {
               echo "### ccache stats ($GKI_VERSION)"
               echo '```'
-              echo "ccache is not used for $GKI_VERSION: Kleaf (Bazel) builds do not use ccache; only the 5.10 legacy build does."
+              echo "ccache is not used for $GKI_VERSION: Kleaf (Bazel) builds use --disk_cache instead."
+              echo "Bazel disk cache: $CACHE"
+              echo "size: $SIZE ($FILES files)"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Save Kleaf Bazel disk cache
+        if: success() && env.GKI_VERSION != 'android12-5.10' && steps.disk-cache-restore.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/bazel-disk-cache
+          key: kleaf-bazel-disk-${{ env.GKI_VERSION }}-${{ runner.os }}-${{ github.sha }}
+
+      - name: Prune stale Kleaf Bazel disk-cache entries
+        if: ${{ always() && env.GKI_VERSION != 'android12-5.10' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PREFIX="kleaf-bazel-disk-${{ env.GKI_VERSION }}-${{ runner.os }}-"
+          IDS=$(gh api "repos/${{ github.repository }}/actions/caches?per_page=100&key=${PREFIX}&sort=last_accessed_at&direction=desc" \
+            --jq '.actions_caches[1:][].id' 2>/dev/null || true)
+          for id in $IDS; do
+            echo "Pruning Kleaf disk-cache id=$id"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/cache/$id" 2>/dev/null || true
+          done
 
       - name: Save ccache
         if: always() && env.GKI_VERSION == 'android12-5.10' && steps.ccache-restore.outputs.cache-hit != 'true'

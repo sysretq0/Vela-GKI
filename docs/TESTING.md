@@ -163,6 +163,13 @@ gendwarfksyms, which reads DWARF and ignores `__GENKSYMS__` guards (so layout
 hiding there must use `ANDROID_KABI_*`/STG mechanisms or leave the type
 opaque, as the 6.12 zstd patch does).
 
+Build caching: 5.10 legacy builds use ccache (restored/saved per commit and
+pruned to two newest entries). 6.1/6.12 Kleaf builds do not use ccache; CI
+passes `--disk_cache=$RUNNER_TEMP/bazel-disk-cache` (via `KLEAF_DISK_CACHE`)
+and restores/saves that Bazel disk cache per version, pruning to the newest
+entry. The job summary reports Bazel disk-cache size/file count for Kleaf
+instead of empty ccache stats.
+
 ## 6.1 (`android14-6.1`) boot checklist
 
 Status: the 6.1 bootstrap, Kleaf workspace, config assertions, full compile,

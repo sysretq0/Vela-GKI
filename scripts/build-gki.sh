@@ -11,6 +11,7 @@
 #   LTO           thin (default), full, or none
 #   JOBS          parallel jobs (default: nproc)
 #   CCACHE=1      legacy backend only: pass ccache to CC/HOSTCC/HOSTCXX
+#   KLEAF_DISK_CACHE  directory for Kleaf Bazel --disk_cache (optional)
 #   SOURCE_DATE_EPOCH  reproducible timestamp (Kleaf via workspace_status.json)
 #   VELA_GKI_RELEASE=1 append -Vela-GKI to the release string (tagged builds)
 set -euo pipefail
@@ -136,6 +137,11 @@ bazel_flags=(
   "--lto=$LTO"
   "--defconfig_fragment=//common:$KLEAF_DEFCONFIG_FRAGMENT"
 )
+if [ -n "${KLEAF_DISK_CACHE:-}" ]; then
+  mkdir -p "$KLEAF_DISK_CACHE"
+  bazel_flags+=("--disk_cache=$KLEAF_DISK_CACHE")
+  echo "== Kleaf Bazel disk cache: $KLEAF_DISK_CACHE"
+fi
 # shellcheck disable=SC2086
 if [ -n "${KLEAF_EXTRA_FLAGS:-}" ]; then
   # shellcheck disable=SC2206
