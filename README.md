@@ -11,7 +11,7 @@ Three ACK bases are supported from one repo and one shallow-clone bootstrap:
 |---|---|---|---|---|---|---|---|---|
 | `android12-5.10` (default) | `android12-5.10-lts` | 5.10.276 | `build/build.sh` | r639965 (24.0.1) | — | gen 9 | `abi_gki_aarch64.xml` | `out/android12-5.10/dist` |
 | `android14-6.1` | `android14-6.1-lts` | 6.1.196 | Kleaf (`tools/bazel`) | r639965 (24.0.1) | r26 sysroot | gen 11 | `abi_gki_aarch64.stg` | `out/android14-6.1/dist` |
-| `android16-6.12` | `android16-6.12-lts` | 6.12.123 | Kleaf bzlmod (`MODULE.bazel`) | r639965 (24.0.1) | r27 sysroot | gen 7 | `gki/aarch64/abi.stg` | `out/android16-6.12/dist` |
+| `android16-6.12` | `android16-6.12-lts` | 6.12.123 | Kleaf bzlmod (`MODULE.bazel`) | r536225 (19.0.1) | r27 sysroot | gen 7 | `gki/aarch64/abi.stg` | `out/android16-6.12/dist` |
 
 `android14-6.1` is new: its bootstrap, Kleaf workspace, fragment merge and KMI
 checker are validated locally through the Kleaf `kernel_aarch64_config` stage.
@@ -19,12 +19,13 @@ The full 6.1 kernel compile and on-device boot test are pending CI/device
 validation.
 
 `android16-6.12` is the new Rust-enabled baseline: Kleaf bzlmod workspace,
-Clang r639965 (overriding stock r536225 via `common/build.config.constants`), NDK r27 sysroot, Rust 1.82.0.p2/bindgen and `rust_binder.ko`.
+stock Clang r536225 (Clang 19.0.1, the compiler that produced the Android 6.12
+STG ABI), NDK r27 sysroot, Rust 1.82.0.p2/bindgen and `rust_binder.ko`.
 It requires `LTO=none` because 6.12's Kconfig disables Rust when BTF and LTO
-are both enabled; because rustc uses LLVM 19 while Clang 24 uses LLVM 24,
-`CONFIG_RUST_INLINE_HELPERS` is disabled. It is validated locally through the
-`kernel_aarch64_config` stage with the full patch series; full compile/on-device
-testing is pending.
+are both enabled; rustc's LLVM 19 matches Clang 19, so
+`CONFIG_RUST_INLINE_HELPERS` stays enabled. It is validated locally through
+the `kernel_aarch64_config` stage with the full patch series; full
+compile/on-device testing is pending.
 
 ## Device status (5.10)
 
@@ -89,12 +90,11 @@ default. See `docs/ROADMAP.md`.
 ### 6.12 baseline (`android16-6.12`)
 
 - Linux 6.12.123 ACK (`android16-6.12-lts`, KMI generation 7), built with the
-  `main-kernel-2025` Kleaf bzlmod workspace and Vela's Clang r639965 (stock
-  r536225 overridden in `common/build.config.constants`)
-- Rust 1.82.0.p2 and `prebuilts/clang-tools` bindgen 0.72.1 (main-kernel-2026;
-  0.69.5 mishandles libclang >= 22) provisioned; `CONFIG_RUST=y` and
-  `CONFIG_ANDROID_BINDER_IPC_RUST=m` build `rust_binder.ko`;
-  `CONFIG_RUST_INLINE_HELPERS` is off due the Clang 24/rustc LLVM 19 mismatch
+  `main-kernel-2025` Kleaf bzlmod workspace and stock Clang r536225 (Clang 19,
+  matching the compiler used for the official STG ABI)
+- Rust 1.82.0.p2 and `prebuilts/clang-tools` bindgen 0.72.1 (main-kernel-2026)
+  provisioned; `CONFIG_RUST=y`, `CONFIG_RUST_INLINE_HELPERS=y` and
+  `CONFIG_ANDROID_BINDER_IPC_RUST=m` build `rust_binder.ko`
 - NDK r27 sysroot (r30/r29/r28 lack the android31 sysroot crt objects needed
   by Kleaf's `ndk.BUILD`)
 - LTO is forced to `none` for 6.12 because `RUST` depends on `!LTO` when

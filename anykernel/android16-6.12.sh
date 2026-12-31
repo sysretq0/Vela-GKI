@@ -2,7 +2,7 @@
 ## based on osm0sis / WildKernels gki-2.0 template
 
 properties() { '
-kernel.string=Vela-GKI 6.12 + BPF/BTF/Rust (clang r639965)
+kernel.string=Vela-GKI 6.12 + BPF/BTF/Rust (clang r536225)
 do.devicecheck=0
 do.modules=0
 do.systemless=0

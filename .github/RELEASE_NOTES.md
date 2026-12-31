@@ -7,8 +7,8 @@ A custom Android GKI kernel tree supporting three ACK baselines:
 - **Android 14-6.1 (new, prerelease)** — stock Android 14-6.1 generation-11
   KMI, built with Kleaf, Clang r639965 and the NDK r26 sysroot.
 - **Android 16-6.12 (new, prerelease)** — stock Android 16-6.12
-  generation-7 KMI, built with Kleaf bzlmod, Clang r639965 (overriding stock
-  r536225), Rust 1.82.0.p2 and the NDK r27 sysroot.
+  generation-7 KMI, built with Kleaf bzlmod, stock Clang r536225 (Clang 19),
+  Rust 1.82.0.p2 and the NDK r27 sysroot.
 
 Flashing replaces only the boot kernel; vendor and system partitions stay
 untouched.
@@ -129,15 +129,14 @@ mismatches.
 ## 6.12 highlights (new, prerelease)
 
 - **Linux 6.12.123 ACK** (`android16-6.12-lts`, KMI generation 7), built with
-  the `main-kernel-2025` Kleaf bzlmod workspace and Vela's Clang r639965
-  (override of stock r536225 in `common/build.config.constants`).
+  the `main-kernel-2025` Kleaf bzlmod workspace and stock Clang r536225
+  (Clang 19, matching the official STG ABI compiler).
 - **Rust is part of the build** — `CONFIG_RUST=y`,
-  `CONFIG_ANDROID_BINDER_IPC_RUST=m`; Rust 1.82.0.p2 and
-  `prebuilts/clang-tools` bindgen 0.72.1 (main-kernel-2026; 0.69.5 mishandles
-  libclang >= 22) are provisioned, and `rust_binder.ko` is in
-  the GKI module list. Builds use `LTO=none` because 6.12's Kconfig disables
-  Rust when BTF and LTO are both enabled; `CONFIG_RUST_INLINE_HELPERS` is off
-  because rustc uses LLVM 19 while Clang r639965 uses LLVM 24.
+  `CONFIG_RUST_INLINE_HELPERS=y`, `CONFIG_ANDROID_BINDER_IPC_RUST=m`; Rust
+  1.82.0.p2 and `prebuilts/clang-tools` bindgen 0.72.1 (main-kernel-2026) are
+  provisioned, and `rust_binder.ko` is in the GKI module list. Builds use
+  `LTO=none` because 6.12's Kconfig disables Rust when BTF and LTO are both
+  enabled.
 - **NDK r27 sysroot** — r30/r29/r28 were tried first but no longer ship the
   android31 sysroot crt objects required by Kleaf's `ndk.BUILD` for the
   `aarch64-linux-android31` triple.
