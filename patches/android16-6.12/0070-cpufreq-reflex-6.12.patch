@@ -1,8 +1,8 @@
 diff --git a/drivers/cpufreq/Kconfig b/drivers/cpufreq/Kconfig
-index 4a55995..1ec44f8 100644
+index 4a55995..1b1c9d2 100644
 --- a/drivers/cpufreq/Kconfig
 +++ b/drivers/cpufreq/Kconfig
-@@ -210,6 +210,30 @@ config CPU_FREQ_GOV_SCHEDUTIL
+@@ -210,6 +210,32 @@ config CPU_FREQ_GOV_SCHEDUTIL
  
  	  If in doubt, say N.
  
@@ -24,11 +24,13 @@ index 4a55995..1ec44f8 100644
 +	  more so the less it has run.
 +
 +	  The speeds come from the Energy Model when one is registered,
-+	  else from a cube-law power model.  The latency_weight tunable
-+	  (default 1000) sets the trade-off.
++	  else from ACPI CPPC and a cube-law power model.  The latency_weight
++	  tunable sets the trade-off; the default 1000 runs work that is
++	  behind at the maximum frequency.
 +
-+	  This is the 6.12 backport of firelzrd/reflex v0.4.0, built in and
-+	  selectable by device tree (scaling_governor "reflex") or sysfs.
++	  This is the upstream Linux 6.12.74 Reflex v0.4.0 source (for 6.12),
++	  built in for Vela GKI with no module build and no new exported
++	  symbols.  Select it per policy with scaling_governor "reflex".
 +
  comment "CPU frequency scaling drivers"
  
@@ -47,10 +49,10 @@ index 894b10f..5216c00 100644
  obj-$(CONFIG_CPUFREQ_DT_PLATDEV)	+= cpufreq-dt-platdev.o
 diff --git a/drivers/cpufreq/cpufreq_reflex.c b/drivers/cpufreq/cpufreq_reflex.c
 new file mode 100644
-index 0000000..599c6d8
+index 0000000..f74c565
 --- /dev/null
 +++ b/drivers/cpufreq/cpufreq_reflex.c
-@@ -0,0 +1,1129 @@
+@@ -0,0 +1,1159 @@
 +// SPDX-License-Identifier: GPL-2.0
 +/*
 + * Reflex CPUFreq governor (based on schedutil)
@@ -105,7 +107,6 @@ index 0000000..599c6d8
 +#include <linux/sched/cpufreq.h>
 +#include <linux/sched/topology.h>
 +#include <linux/slab.h>
-+#include <linux/tick.h>
 +#include <trace/hooks/sched.h>
 +
 +#ifdef CONFIG_ACPI_CPPC_LIB
@@ -116,6 +117,7 @@ index 0000000..599c6d8
 +
 +#include <asm/topology.h>
 +
++#include "cpufreq_reflex_compat.h"
 +
 +/**************************************************************
 + * Version Information:
@@ -162,6 +164,7 @@ index 0000000..599c6d8
 +	unsigned int		cppc_crit_khz;	/* 0 when unknown */
 +#ifdef CONFIG_ENERGY_MODEL
 +	struct em_perf_domain	*em_pd;
++	struct em_perf_table	*em_table;	/* the table floor[] came from */
 +#endif
 +
 +	/* The next fields are only needed if fast switch cannot be used: */
@@ -343,10 +346,11 @@ index 0000000..599c6d8
 +	u64 lmax = 0;
 +	int i, k, nr;
 +
-+	if (!pd || pd->nr_perf_states <= 0)
++	if (!pd)
 +		return false;
 +
 +	rcu_read_lock();
++	WRITE_ONCE(rfx_pol->em_table, rcu_dereference(pd->em_table));
 +	table = em_perf_state_from_pd(pd);
 +	nr = pd->nr_perf_states;
 +	top = &table[nr - 1];
@@ -386,11 +390,12 @@ index 0000000..599c6d8
 +	return true;
 +}
 +
-+/* 6.12 EM table is RCU-updated; floors are rebuilt at start/limits/tunables. */
-+static inline bool rfx_em_changed(struct rfx_policy *rfx_pol)
++/* The Energy Model's table is replaced under RCU: rebuild on a change. */
++static bool rfx_em_changed(struct rfx_policy *rfx_pol)
 +{
-+	(void)rfx_pol;
-+	return false;
++	return rfx_pol->em_pd &&
++	       unlikely(rcu_access_pointer(rfx_pol->em_pd->em_table) !=
++			READ_ONCE(rfx_pol->em_table));
 +}
 +#else
 +static inline bool rfx_em_floors(struct rfx_policy *rfx_pol,
@@ -437,46 +442,6 @@ index 0000000..599c6d8
 +		rfx_cube_floors(rfx_pol, weight);
 +}
 +
-+#ifdef CONFIG_ACPI_CPPC_LIB
-+/*
-+ * 5.10 has no cppc_perf_to_khz(); use the same lowest/nominal interpolation as
-+ * the later upstream helper.  cppc_get_perf_caps() reports low/nominal freq in
-+ * MHz on 5.10, so scale those to kHz.  Without them, fall back to the policy
-+ * maximum frequency for the highest_perf endpoint instead of DMI.
-+ */
-+static unsigned int rfx_cppc_perf_to_khz(struct cppc_perf_caps *caps,
-+					 unsigned int perf,
-+					 unsigned int max_khz)
-+{
-+	s64 retval, offset = 0;
-+	u64 mul, div;
-+
-+	if (caps->lowest_freq && caps->nominal_freq) {
-+		if (caps->lowest_freq == caps->nominal_freq) {
-+			mul = caps->nominal_freq;
-+			div = caps->nominal_perf;
-+		} else {
-+			mul = caps->nominal_freq - caps->lowest_freq;
-+			div = caps->nominal_perf - caps->lowest_perf;
-+		}
-+		if (!div)
-+			return 0;
-+		mul *= 1000;
-+		offset = (u64)caps->nominal_freq * 1000 -
-+			 div64_u64((u64)caps->nominal_perf * mul, div);
-+	} else {
-+		if (!caps->highest_perf || !max_khz)
-+			return 0;
-+		mul = max_khz;
-+		div = caps->highest_perf;
-+	}
-+
-+	retval = offset + div64_u64((u64)perf * mul, div);
-+	return retval > 0 ? retval : 0;
-+}
-+
-+#endif
-+
 +/* s*(0) from ACPI CPPC: static, so read once per governor attach. */
 +static void rfx_read_cppc(struct rfx_policy *rfx_pol)
 +{
@@ -486,8 +451,7 @@ index 0000000..599c6d8
 +	if (!cppc_get_perf_caps(rfx_pol->policy->cpu, &caps) &&
 +	    caps.lowest_nonlinear_perf)
 +		rfx_pol->cppc_crit_khz =
-+			rfx_cppc_perf_to_khz(&caps, caps.lowest_nonlinear_perf,
-+					     rfx_pol->policy->cpuinfo.max_freq);
++			cppc_perf_to_khz(&caps, caps.lowest_nonlinear_perf);
 +#endif
 +}
 +
@@ -555,7 +519,7 @@ index 0000000..599c6d8
 +	util = max(rfx_c->util, boost);
 +
 +	if (rfx_active(rfx_c))
-+		util = max(util, min_t(unsigned long, rfx_c->H, rfx_c->bw_max));
++		util = max(util, min(map_util_perf(rfx_c->H), rfx_c->bw_max));
 +
 +	return util;
 +}
@@ -586,6 +550,20 @@ index 0000000..599c6d8
 +				cpufreq_get_capacity_ref_freq(rfx_pol->policy),
 +				max_cap));
 +	return floor;
++}
++
++/* The same floor in capacity units, for the adjust_perf path. */
++static unsigned long rfx_floor_util(struct rfx_cpu *rfx_c,
++				    unsigned long max_cap)
++{
++	unsigned int floor = rfx_floor(rfx_c, max_cap);
++	unsigned long ref;
++
++	if (!floor)
++		return 0;
++
++	ref = cpufreq_get_capacity_ref_freq(rfx_c->rfx_policy->policy);
++	return min_t(u64, div64_u64((u64)floor * max_cap, ref), max_cap);
 +}
 +
 +/************************ I/O wait boost ***********************/
@@ -696,6 +674,51 @@ index 0000000..599c6d8
 +		rfx_deferred_update(rfx_pol);
 +		raw_spin_unlock(&rfx_pol->update_lock);
 +	}
++}
++
++static void rfx_update_single_perf(struct update_util_data *hook, u64 time,
++				   unsigned int flags)
++{
++	struct rfx_cpu *rfx_c = container_of(hook, struct rfx_cpu, update_util);
++	struct rfx_policy *rfx_pol = rfx_c->rfx_policy;
++	unsigned long max_cap, boost, util;
++
++	if (!arch_scale_freq_invariant()) {
++		rfx_update_single_freq(hook, time, flags);
++		return;
++	}
++
++	max_cap = arch_scale_cpu_capacity(rfx_c->cpu);
++
++	rfx_iowait_boost(rfx_c, time, flags);
++	rfx_c->last_update = time;
++	rfx_sample(rfx_c, time);
++
++	rfx_ignore_dl_rate_limit(rfx_c);
++
++	if (!rfx_should_update_freq(rfx_pol, time))
++		return;
++
++	/*
++	 * Clear need_freq_update here because the perf path does not call
++	 * rfx_update_next_freq() which normally clears it.  Without this,
++	 * need_freq_update stays true forever on drivers that set
++	 * CPUFREQ_NEED_UPDATE_LIMITS (e.g. Intel HWP, AMD pstate), causing
++	 * rfx_should_update_freq() to permanently bypass rate limiting.
++	 */
++	rfx_pol->need_freq_update = false;
++
++	if (rfx_em_changed(rfx_pol))
++		rfx_speed_floors(rfx_pol);
++
++	boost = rfx_iowait_apply(rfx_c, time, max_cap);
++	util = rfx_util(rfx_c, boost);
++	util = max(util, rfx_floor_util(rfx_c, max_cap));
++
++	rfx_adjust_perf(rfx_pol->policy, rfx_c->bw_min, util, rfx_c->bw_max,
++			max_cap);
++
++	rfx_pol->last_freq_update_time = time;
 +}
 +
 +/************************ Shared policy support ***********************/
@@ -861,12 +884,12 @@ index 0000000..599c6d8
 +
 +static void rfx_tunables_free(struct kobject *kobj)
 +{
-+	struct gov_attr_set *attr_set = container_of(kobj, struct gov_attr_set, kobj);
++	struct gov_attr_set *attr_set = to_gov_attr_set(kobj);
 +
 +	kfree(to_rfx_tunables(attr_set));
 +}
 +
-+static struct kobj_type rfx_tunables_ktype = {
++static const struct kobj_type rfx_tunables_ktype = {
 +	.default_groups = rfx_groups,
 +	.sysfs_ops = &governor_sysfs_ops,
 +	.release = &rfx_tunables_free,
@@ -1102,6 +1125,8 @@ index 0000000..599c6d8
 +
 +	if (policy_is_shared(policy))
 +		uu = rfx_update_shared;
++	else if (policy->fast_switch_enabled && cpufreq_driver_has_adjust_perf())
++		uu = rfx_update_single_perf;
 +	else
 +		uu = rfx_update_single_freq;
 +
@@ -1173,6 +1198,13 @@ index 0000000..599c6d8
 +	.limits			= rfx_limits,
 +};
 +
++#ifdef CONFIG_CPU_FREQ_DEFAULT_GOV_REFLEX
++struct cpufreq_governor *cpufreq_default_governor(void)
++{
++	return &reflex_gov;
++}
++#endif
++
 +static int __init reflex_gov_init(void)
 +{
 +	pr_info("%s %s by %s\n", CPUFREQ_REFLEX_PROGNAME,
@@ -1180,16 +1212,43 @@ index 0000000..599c6d8
 +	return cpufreq_register_governor(&reflex_gov);
 +}
 +core_initcall(reflex_gov_init);
+diff --git a/drivers/cpufreq/cpufreq_reflex_compat.h b/drivers/cpufreq/cpufreq_reflex_compat.h
+new file mode 100644
+index 0000000..02ddeb8
+--- /dev/null
++++ b/drivers/cpufreq/cpufreq_reflex_compat.h
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Reflex CPUFreq governor: the only kernel-version differences.
++ * cpufreq_reflex.c is byte-identical across versions; this file is not.
++ *
++ * Linux 6.12: cpufreq_driver_adjust_perf() takes the CPU number and no
++ * max_perf.
++ */
++#ifndef _CPUFREQ_REFLEX_COMPAT_H
++#define _CPUFREQ_REFLEX_COMPAT_H
++
++static inline void rfx_adjust_perf(struct cpufreq_policy *policy,
++				   unsigned long min_perf,
++				   unsigned long target_perf,
++				   unsigned long max_perf,
++				   unsigned long capacity)
++{
++	cpufreq_driver_adjust_perf(policy->cpu, min_perf, target_perf,
++				   capacity);
++}
++
++#endif /* _CPUFREQ_REFLEX_COMPAT_H */
 diff --git a/include/linux/sched/cpufreq.h b/include/linux/sched/cpufreq.h
-index bdd31ab..8f09609 100644
+index bdd31ab..62c7c5e 100644
 --- a/include/linux/sched/cpufreq.h
 +++ b/include/linux/sched/cpufreq.h
-@@ -23,6 +23,16 @@ void cpufreq_add_update_util_hook(int cpu, struct update_util_data *data,
- void cpufreq_remove_update_util_hook(int cpu);
- bool cpufreq_this_cpu_can_update(struct cpufreq_policy *policy);
- 
-+
-+/* Helpers for the built-in reflex CPUFreq governor. */
+@@ -33,6 +33,15 @@ static inline unsigned long map_util_perf(unsigned long util)
+ {
+ 	return util + (util >> 2);
+ }
++/* Built-in helpers for the Reflex CPUFreq governor (no new exports). */
 +unsigned long cpufreq_get_capacity_ref_freq(struct cpufreq_policy *policy);
 +void cpufreq_get_effective_util(int cpu, unsigned long boost,
 +				unsigned long *out_util,
@@ -1198,52 +1257,70 @@ index bdd31ab..8f09609 100644
 +bool cpufreq_cpu_dl_bw_exceeded(int cpu, unsigned long bw_min);
 +u64 cpufreq_pelt_decay(u64 val, u64 delta_ns);
 +
- static inline unsigned long map_util_freq(unsigned long util,
- 					unsigned long freq, unsigned long cap)
- {
+ #endif /* CONFIG_CPU_FREQ */
+ 
+ #endif /* _LINUX_SCHED_CPUFREQ_H */
 diff --git a/kernel/sched/cpufreq_schedutil.c b/kernel/sched/cpufreq_schedutil.c
-index 8e8898e..3b60bc6 100644
+index 8e8898e..b6cd8e0 100644
 --- a/kernel/sched/cpufreq_schedutil.c
 +++ b/kernel/sched/cpufreq_schedutil.c
-@@ -984,3 +984,42 @@ struct cpufreq_governor *cpufreq_default_governor(void)
+@@ -984,3 +984,60 @@ struct cpufreq_governor *cpufreq_default_governor(void)
  #endif
  
  cpufreq_governor_init(schedutil_gov);
 +
-+/*************** Helpers for the reflex cpufreq governor (6.12) ***************/
-+
++/*************** Built-in helpers for the reflex cpufreq governor ***************/
 +/*
-+ * Built-in only; no EXPORT_SYMBOL so no new KMI symbols are introduced.
++ * From upstream Reflex v0.4.0 (0001-linux6.12.74-reflex-v0.4.0.patch).
++ * Reflex is built in for Vela GKI, so no EXPORT_SYMBOL is added and no
++ * new KMI symbols are introduced.
++ */
++
++/**
++ * cpufreq_get_capacity_ref_freq - Get the reference frequency for capacity
++ * scaling of a given cpufreq policy.
++ * @policy: the cpufreq policy of the CPU in question.
++ *
++ * Return: the reference CPU frequency.
 + */
 +unsigned long cpufreq_get_capacity_ref_freq(struct cpufreq_policy *policy)
 +{
 +	return get_capacity_ref_freq(policy);
 +}
 +
++/**
++ * cpufreq_get_effective_util - Get effective CPU utilization for frequency
++ * scaling, combining all scheduling classes and applying DVFS headroom.
++ * @cpu: the CPU number.
++ * @boost: additional utilization boost (e.g. from IO wait).
++ * @out_util: pointer to store the effective utilization (with DVFS headroom).
++ * @out_bw_min: pointer to store the minimum bandwidth requirement.
++ * @out_bw_max: pointer to store the maximum (allowed) performance level,
++ *		as required by cpufreq_driver_adjust_perf().
++ */
 +void cpufreq_get_effective_util(int cpu, unsigned long boost,
 +				unsigned long *out_util,
 +				unsigned long *out_bw_min,
 +				unsigned long *out_bw_max)
 +{
-+	unsigned long min_util, max_util, util;
++	unsigned long min, max, util = scx_cpuperf_target(cpu);
 +
-+	/* Same effective utilization as sugov_get_util() on 6.12. */
-+	util = scx_cpuperf_target(cpu);
 +	if (!scx_switched_all())
 +		util += cpu_util_cfs_boost(cpu);
-+	util = effective_cpu_util(cpu, util, &min_util, &max_util);
++	util = effective_cpu_util(cpu, util, &min, &max);
 +	util = max(util, boost);
-+
-+	if (util > max_util)
-+		util = max_util;
-+	if (util < min_util)
-+		util = min_util;
-+
-+	*out_bw_min = min_util;
-+	*out_bw_max = max_util;
-+	*out_util = util;
++	*out_bw_min = min;
++	*out_bw_max = max;
++	*out_util = sugov_effective_cpu_perf(cpu, util, min, max);
 +}
 +
++/**
++ * cpufreq_cpu_dl_bw_exceeded - Check if DL bandwidth exceeds minimum.
++ * @cpu: the CPU number.
++ * @bw_min: the minimum bandwidth to compare against.
++ *
++ * Return: true if the deadline bandwidth of @cpu exceeds @bw_min.
++ */
 +bool cpufreq_cpu_dl_bw_exceeded(int cpu, unsigned long bw_min)
 +{
 +	return cpu_bw_dl(cpu_rq(cpu)) > bw_min;

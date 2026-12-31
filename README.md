@@ -83,8 +83,8 @@ remaining matrix.
   upgrade. LZO safe compressor (CVE-2025-38068), CMA-skip reclaim, binder
   descriptor bitmap, `futex_waitv`, MGLRU and FUSE-BPF are already upstream in
   6.1; FUSE-BPF stays off by default
-- Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; 6.1 helper
-  adaptation of the 5.10 patch)
+- Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; ported from
+  the upstream Linux 6.12.74 source with 6.1 scheduler/EM adaptations)
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -122,8 +122,9 @@ in 6.1; only its cpuset v2-mode fix was missing and is now included. See
   global-lookup hashtable, LZO safe compressor, CMA-skip reclaim, binder
   descriptor bitmap, `futex_waitv`, MGLRU and FUSE-BPF are already upstream
   in 6.12; the overlayfs and nf_log parts of 0190 are also already present
-- Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; 6.12 helper and
-  Energy Model adaptation)
+- Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; ported from
+  upstream Linux 6.12.74 source, retaining the adjust_perf path and RCU
+  Energy Model table tracking)
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
   `gki/aarch64/abi.stg`
 

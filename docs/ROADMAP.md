@@ -176,7 +176,8 @@ series and await CI validation; no 6.1 device boot has been recorded yet.
      `0190` fix, other 0190 parts are already present)
    - `0068-lib-zstd-upgrade-v1.5.7.patch` (zstd 1.5.7 split-layout upgrade)
    - `0070-cpufreq-reflex-6.1.patch` (Reflex CPUFreq governor 0.4.0, opt-in;
-     6.1 effective_cpu_util/clamp helper adaptation)
+     ported from upstream Linux 6.12.74 source with 6.1 scheduler/EM
+     adaptations)
    The baseline Kleaf `kernel_aarch64_config` validates all 39 config
    assertions; current series CI and device validation are pending.
 
@@ -247,10 +248,11 @@ because 6.12's `RUST` Kconfig depends on `!LTO` when `DEBUG_INFO_BTF=y`.
    (`0050`), Droidspaces/config fragments.
 3. **Pre-reflex backports and Reflex** — `0066-cpuset-v2-mode-cache.patch`,
    `0068-lib-zstd-upgrade-v1.5.7.patch` and `0070-cpufreq-reflex-6.12.patch`
-   (Reflex governor 0.4.0, opt-in; 6.12 effective_cpu_util and RCU Energy
-   Model adaptation). XZ ARM64 BCJ, arm64 pgtables, clk hashtable, LZO safe
-   compressor, CMA-skip reclaim, binder dbitmap, `futex_waitv`, MGLRU and the
-   overlayfs/nf_log container fixes are already upstream in 6.12.
+   (Reflex governor 0.4.0, opt-in; ported from upstream Linux 6.12.74 source,
+   retaining adjust_perf and RCU Energy Model table tracking). XZ ARM64 BCJ,
+   arm64 pgtables, clk hashtable, LZO safe compressor, CMA-skip reclaim,
+   binder dbitmap, `futex_waitv`, MGLRU and the overlayfs/nf_log container
+   fixes are already upstream in 6.12.
 4. **CI status** — baseline compile, config assertions, BTF and STG KMI
    passed with stock Clang 19; the current pre-reflex series CI and any
    on-device validation are pending.

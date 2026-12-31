@@ -132,8 +132,9 @@ mismatches.
   present, so only the cpuset part of 0190 was ported.
 - **Not yet ported to 6.1** - BORE 7.0.0 (5.10 patch is CFS-only; 6.1 uses
   EEVDF).
-- **Reflex CPUFreq governor 0.4.0** - built in and opt-in per policy
-  (`scaling_governor reflex`); the default remains schedutil.
+- **Reflex CPUFreq governor 0.4.0** — built in and opt-in per policy
+  (`scaling_governor reflex`); ported from the upstream Linux 6.12.74
+  source with 6.1 scheduler/EM adaptations. Default remains schedutil.
 
 ## 6.12 highlights (new, prerelease)
 
@@ -161,8 +162,9 @@ mismatches.
   already upstream in 6.12. Clang 24 was rejected for 6.12 because fixing
   `gendwarfksyms` changes 103 STG CRCs; stock Clang 19 matches the ABI.
 - **Reflex CPUFreq governor 0.4.0** — built in and opt-in per policy
-  (`scaling_governor reflex`); 6.12 adaptation uses its Energy Model table
-  and effective_cpu_util helpers. Default remains schedutil.
+  (`scaling_governor reflex`); ported from upstream Linux 6.12.74 source with
+  its adjust_perf path and RCU Energy Model table tracking. Default remains
+  schedutil.
 - **Same release shape and installer** — padded shallow-clone count in
   `uname -r` (`6.12.123-android16-7-000NN-g<hash>`, `-Vela-GKI` on tagged
   releases) and a slot-aware AnyKernel3 zip (`anykernel/android16-6.12.sh`).

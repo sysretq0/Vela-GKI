@@ -1,27 +1,33 @@
-cpufreq: add reflex governor 0.4.0 (6.12 backport)
+cpufreq: add reflex governor v0.4.0 from upstream 6.12 source
 
-Backport of the Vela 5.10 patch 0200-cpufreq-reflex (firelzrd/reflex
-v0.4.0 by Masahito Suzuki) to android16-6.12.
+Ported from firelzrd/reflex v0.4.0, commit f0a6678, file
+patches/0001-linux6.12.74-reflex-v0.4.0.patch (upstream targets Linux
+6.12.74), not from the Vela 5.10 adaptation. This keeps the full
+upstream v0.4.0 implementation that the 5.10 backport had to trim:
 
-Reflex is schedutil plus a per-CPU measured fast path for rising load:
-it samples kcpustat idle time, keeps a PELT-paced envelope of observed
-demand, and selects a speed floor from the Energy Model or a cube-law
-power model. It remains opt-in per policy (scaling_governor "reflex");
-the 6.12 default remains schedutil.
+- rfx_update_single_perf() and cpufreq_driver_adjust_perf() fast path,
+  including rfx_floor_util() and rfx_em_changed() in that path.
+- cpufreq_reflex_compat.h for the 6.12 adjust_perf signature.
+- Full Energy Model table tracking (em_perf_table under RCU), with
+  rebuild on table replacement.
+- cppc_perf_to_khz() instead of the local 5.10 interpolation.
+- Upstream util computation: cpufreq_get_effective_util() returns
+  sugov_effective_cpu_perf() (DVFS headroom applied) and rfx_util()
+  applies map_util_perf() to the measured envelope H.
+- Upstream tunables implementation with to_gov_attr_set()/const ktype.
 
-6.12 adaptation:
-- cpufreq_get_capacity_ref_freq() delegates to the 6.12
-  get_capacity_ref_freq() (including arch_scale_freq_ref and the 25%
-  non-invariant margin).
-- cpufreq_get_effective_util() uses scx_cpuperf_target()/cpu_util_cfs_boost()
-  and the 6.12 effective_cpu_util(cpu, util, &min, &max) interface,
-  matching sugov_get_util().
-- Energy Model floor reads use em_perf_state_from_pd() under rcu_read_lock()
-  because 6.12 uses the runtime-modifiable em_perf_table.
-- cpufreq_cpu_dl_bw_exceeded() and cpufreq_pelt_decay() replace the
-  5.10 schedutil/PELT helper gaps; all helpers are built-in and not
-  exported, so no new KMI symbols are introduced.
+Vela GKI integration kept minimal:
+- Built-in bool (CONFIG_CPU_FREQ_GOV_REFLEX=y), opt-in per policy; the
+  upstream tristate/module path and its EXPORT_SYMBOL_GPL additions
+  (arch/x86/aperfmperf.c, arch_topology.c, cpufreq.c, kthread.c,
+  sched/cpufreq.c, sched/syscalls.c) are intentionally not taken, so no
+  new exported symbols/KMI entries are added. Same policy as 5.10.
+- core_initcall init (no module_exit) since built-in.
+- Preserved the Android GKI trace_android_vh_map_util_freq() hook in
+  rfx_get_next_freq(), matching 6.12 schedutil's get_next_freq().
+- Helpers in schedutil/pelt are non-exported but otherwise identical
+  to upstream v0.4.0.
 
-Kconfig: CPU_FREQ_GOV_REFLEX depends on CPU_FREQ && SMP &&
-CPU_FREQ_GOV_SCHEDUTIL, selects CPU_FREQ_GOV_ATTR_SET and IRQ_WORK.
-Build with CONFIG_CPU_FREQ_GOV_REFLEX=y via features.fragment.
+Validation: applies cleanly to pinned 6.12.123 (c3107f4a076a); local
+syntax compile of build_policy.c (schedutil/pelt) and cpufreq_reflex.c
+passes. CI build/KMI and on-device testing pending.
