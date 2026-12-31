@@ -22,6 +22,10 @@ gki_load_version "${GKI_VERSION:-android12-5.10}"
 
 LTO="${LTO:-thin}"
 JOBS="${JOBS:-$(nproc)}"
+if [ -n "${REQUIRED_LTO:-}" ] && [ "$LTO" != "$REQUIRED_LTO" ]; then
+  echo "== $GKI_VERSION requires LTO=$REQUIRED_LTO (Rust + BTF Kconfig); overriding LTO=$LTO"
+  LTO="$REQUIRED_LTO"
+fi
 cd "$WORK_ROOT"
 
 if [ "$BUILD_BACKEND" = "legacy" ]; then

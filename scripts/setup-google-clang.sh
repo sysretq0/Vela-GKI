@@ -32,30 +32,39 @@ DEST="$TOOLCHAIN_ROOT/clang-$CLANG_VERSION"
 
 prune_for_kernel() {
     local d="$1"
-    echo "== pruning non-kernel AOSP clang assets in $d ==" >&2
+    local keep_dev="${KEEP_CLANG_DEV:-0}"
+    echo "== pruning non-kernel AOSP clang assets in $d (keep_dev=$keep_dev) ==" >&2
     # Remove large non-kernel directories (NDK/sanitizer runtimes, LLDB python,
-    # C++ headers, docs, cross-musl targets). Keep lib/clang/*/include!
-    rm -rf \
-        "$d/python3" \
-        "$d/runtimes_ndk_cxx" \
-        "$d/android_libc++" \
-        "$d/share" \
-        "$d/include" \
-        "$d"/lib/clang/*/lib \
-        "$d"/lib/cmake \
-        "$d"/lib/python* \
-        "$d"/lib/*-musl* \
-        "$d"/lib/arm-* \
-        "$d"/lib/riscv* \
-        "$d"/lib/i386-* \
-        "$d"/lib/aarch64-linux-android* \
-        "$d"/lib/x86_64-linux-android* \
-        "$d"/lib/*.a \
-        "$d"/lib/liblldb*.so* \
-        "$d"/lib/libclang.so* \
-        "$d"/lib64/*.a \
-        "$d"/lib64/liblldb*.so* \
-        "$d"/lib64/libclang.so* 2>/dev/null || true
+    # docs, cross-musl targets). Keep lib/clang/*/include! Rust/bindgen builds
+    # additionally need libclang.so and the C++ headers, so KEEP_CLANG_DEV=1
+    # (6.12 Kleaf bzlmod) preserves those two.
+    local -a prune_paths=(
+        "$d/python3"
+        "$d/runtimes_ndk_cxx"
+        "$d/android_libc++"
+        "$d/share"
+        "$d"/lib/cmake
+        "$d"/lib/python*
+        "$d"/lib/arm-*
+        "$d"/lib/riscv*
+        "$d"/lib/i386-*
+        "$d"/lib/aarch64-linux-android*
+        "$d"/lib/x86_64-linux-android*
+        "$d"/lib/liblldb*.so*
+        "$d"/lib64/*.a
+        "$d"/lib64/liblldb*.so*
+    )
+    if [ "$keep_dev" != "1" ]; then
+        prune_paths+=(
+            "$d/include"
+            "$d"/lib/clang/*/lib
+            "$d"/lib/*-musl*
+            "$d"/lib/*.a
+            "$d"/lib/libclang.so*
+            "$d"/lib64/libclang.so*
+        )
+    fi
+    rm -rf "${prune_paths[@]}" 2>/dev/null || true
 
     # Remove standalone host tools unused by Linux Kbuild LLVM=1.
     rm -f \

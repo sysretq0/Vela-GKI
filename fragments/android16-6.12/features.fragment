@@ -1,0 +1,3 @@
+# Vela 6.12 baseline feature fragment.
+# Keep this at stock 6.12 GKI defaults until each 6.1 backport/feature is
+# separately rebased and KMI-validated on 6.12.

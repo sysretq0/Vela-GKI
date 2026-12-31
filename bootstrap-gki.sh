@@ -56,6 +56,25 @@ clone() { # path repo [branch] [depth]
   fi
 }
 
+clone_sparse() { # path repo branch sparse_path...
+  local path="$1" repo="$2" br="$3"
+  shift 3
+  if [ -d "$path/.git" ]; then
+    echo "== have $path"
+    return 0
+  fi
+  echo "== clone $path ($repo@$br, sparse: $*)"
+  mkdir -p "$(dirname "$path")"
+  if git clone -q --depth=1 --filter=blob:none --sparse -b "$br" "$GSRC/$repo" "$path"; then
+    git -C "$path" sparse-checkout set "$@"
+  else
+    echo "== partial clone unavailable for $repo; falling back to full shallow clone" >&2
+    rm -rf "$path"
+    mkdir -p "$(dirname "$path")"
+    git clone -q --depth=1 -b "$br" "$GSRC/$repo" "$path"
+  fi
+}
+
 commit_repo() { # repo_dir subject msg_file
   local repo="$1" subject="$2" msg="${3:-}"
   git -C "$repo" add -A
@@ -142,9 +161,15 @@ apply_repo_patch() { # repo_dir patch msg
 provision_clang() {
   if [ ! -x "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/bin/clang" ]; then
     echo "== fetch clang-$CLANG_VERSION (pruned)"
-    CLANG_VERSION="$CLANG_VERSION" AOSP_BRANCH="$CLANG_AOSP_BRANCH" \
-      PRUNE_FOR_KERNEL=1 TOOLCHAIN_ROOT="$WORK_ROOT/toolchain" \
-      bash "$ROOT/scripts/setup-google-clang.sh" >/dev/null
+    if [ "${KLEAF_BZLMOD:-0}" = "1" ]; then
+      KEEP_CLANG_DEV=1 CLANG_VERSION="$CLANG_VERSION" AOSP_BRANCH="$CLANG_AOSP_BRANCH" \
+        PRUNE_FOR_KERNEL=1 TOOLCHAIN_ROOT="$WORK_ROOT/toolchain" \
+        bash "$ROOT/scripts/setup-google-clang.sh" >/dev/null
+    else
+      CLANG_VERSION="$CLANG_VERSION" AOSP_BRANCH="$CLANG_AOSP_BRANCH" \
+        PRUNE_FOR_KERNEL=1 TOOLCHAIN_ROOT="$WORK_ROOT/toolchain" \
+        bash "$ROOT/scripts/setup-google-clang.sh" >/dev/null
+    fi
   fi
   # The pruned clang has no host x86_64 runtime (lib/clang/<ver>/lib was removed),
   # so host tools (fixdep etc.) fail to link with --rtlib=compiler-rt. Restore
@@ -192,9 +217,12 @@ provision_clang() {
   fi
 
   # Use the Bazel 6 compatible BUILD.bazel for the clang package (the archive
-  # from main-kernel targets a newer Bazel than the 6.1 Kleaf branch).
-  cp "$ROOT/scripts/clang-kleaf.BUILD.bazel" \
-     "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/BUILD.bazel"
+  # from main-kernel targets a newer Bazel than the 6.1 Kleaf branch). The
+  # 6.12 bzlmod workspace uses Bazel 8 and its upstream clang BUILD.bazel.
+  if [ "${KLEAF_BZLMOD:-0}" != "1" ]; then
+    cp "$ROOT/scripts/clang-kleaf.BUILD.bazel" \
+       "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/BUILD.bazel"
+  fi
 }
 
 if [ "$BUILD_BACKEND" = "legacy" ]; then
@@ -250,40 +278,88 @@ EOF
 fi
 
 # -----------------------------------------------------------------------------
-# 6.1 / Kleaf (Bazel) workspace
+# Kleaf (Bazel) workspace — 6.1 WORKSPACE or 6.12 bzlmod
 # -----------------------------------------------------------------------------
 # Same shallow-clone bootstrap style as 5.10; no repo sync. The repo manifest's
 # linkfiles plus the selected prebuilt repositories are materialised directly.
 clone_common
 clone build/kernel kernel/build "$KLEAF_BUILD_BRANCH"
 
-# Manifest linkfiles at the workspace root.
-mkdir -p build tools
-ln -sfn ../build/kernel/kleaf/bazel.sh tools/bazel
-ln -sfn build/kernel/kleaf/bazel.WORKSPACE WORKSPACE
-ln -sfn kernel/config.sh build/config.sh
-ln -sfn kernel/build_test.sh build/build_test.sh
-ln -sfn kernel/multi-switcher.sh build/multi-switcher.sh
-ln -sfn kernel/abi build/abi
-ln -sfn kernel/static_analysis build/static_analysis
+if [ "${KLEAF_BZLMOD:-0}" = "1" ]; then
+  # Android 16 / 6.12 manifest: bzlmod workspace links (no kernel/configs,
+  # WORKSPACE, build/config.sh, or prebuilts/bazel project).
+  mkdir -p build tools
+  ln -sfn ../build/kernel/kleaf/bazel.sh tools/bazel
+  ln -sfn build/kernel/kleaf/bzlmod/bazel.MODULE.bazel MODULE.bazel
+  ln -sfn build/kernel/kleaf/bzlmod/bazel.WORKSPACE.bzlmod WORKSPACE.bzlmod
+  ln -sfn common/.bazelignore .bazelignore
 
-# Minimal Kleaf workspace dependencies (repo manifest subset; no common-modules
-# or device targets, which //common:kernel_aarch64 does not need).
-clone kernel/configs kernel/configs "$KLEAF_BUILD_BRANCH"
-clone build/bazel_common_rules platform/build/bazel_common_rules "$KLEAF_BUILD_BRANCH"
-clone external/bazel-skylib platform/external/bazel-skylib "$KLEAF_BUILD_BRANCH"
-clone external/stardoc platform/external/stardoc "$KLEAF_BUILD_BRANCH"
-clone external/python/absl-py platform/external/python/absl-py "$KLEAF_BUILD_BRANCH"
-clone prebuilts/build-tools platform/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
-# prebuilts/clang-tools only supplies bindgen for Rust builds; common 6.1
-# kernel_aarch64 has no Rust toolchain, so skip that multi-hundred-MB clone.
-clone prebuilts/kernel-build-tools kernel/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
-clone prebuilts/bazel/linux-x86_64 platform/prebuilts/bazel/linux-x86_64 "$KLEAF_BUILD_BRANCH"
-clone prebuilts/jdk/jdk11 platform/prebuilts/jdk/jdk11 "$KLEAF_BUILD_BRANCH"
+  # bzlmod local overrides + Kleaf tool/prebuilt repos used by
+  # //common:kernel_aarch64 on main-kernel-2025.
+  clone prebuilts/build-tools platform/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/clang-tools platform/prebuilts/clang-tools "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/kernel-build-tools kernel/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/jdk/jdk11 platform/prebuilts/jdk/jdk11 "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
+        platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 "$KLEAF_BUILD_BRANCH"
+  clone tools/mkbootimg platform/system/tools/mkbootimg "$KLEAF_BUILD_BRANCH"
+  # Rust toolchain is real on 6.12 (Rust kernel + rust_binder.ko). The repo
+  # contains several prebuilts; only the RUSTC_VERSION package is needed.
+  clone_sparse prebuilts/rust platform/prebuilts/rust "$KLEAF_BUILD_BRANCH" \
+        linux-x86/"${RUSTC_VERSION:-1.82.0.p2}"
 
-# gcc crt objects are needed by the clang host runtime restore below.
-clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
-      platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 "$KLEAF_BUILD_BRANCH"
+  clone external/python/absl-py platform/external/python/absl-py "$KLEAF_BUILD_BRANCH"
+  clone external/bazel-contrib-bazel_features platform/external/bazel-contrib-bazel_features "$KLEAF_BUILD_BRANCH"
+  clone external/bazel-skylib platform/external/bazel-skylib "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-bazel-central-registry platform/external/bazelbuild-bazel-central-registry "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-platforms platform/external/bazelbuild-platforms "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-rules_cc platform/external/bazelbuild-rules_cc "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-rules_license platform/external/bazelbuild-rules_license "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-rules_pkg platform/external/bazelbuild-rules_pkg "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-rules_python platform/external/bazelbuild-rules_python "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-rules_rust platform/external/bazelbuild-rules_rust "$KLEAF_BUILD_BRANCH"
+  clone external/bazelbuild-rules_shell platform/external/bazelbuild-rules_shell "$KLEAF_BUILD_BRANCH"
+  clone external/lz4 platform/external/lz4 "$KLEAF_BUILD_BRANCH"
+  clone external/pigz platform/external/pigz "$KLEAF_BUILD_BRANCH"
+  clone external/toybox platform/external/toybox "$KLEAF_BUILD_BRANCH"
+  clone external/zlib platform/external/zlib "$KLEAF_BUILD_BRANCH"
+  clone external/zopfli platform/external/zopfli "$KLEAF_BUILD_BRANCH"
+  clone external/libcap platform/external/libcap "$KLEAF_BUILD_BRANCH"
+  clone external/libcap-ng platform/external/libcap-ng "$KLEAF_BUILD_BRANCH"
+  clone external/googletest platform/external/googletest "$KLEAF_BUILD_BRANCH"
+  clone external/rust/android-crates-io platform/external/rust/android-crates-io "$KLEAF_BUILD_BRANCH"
+  clone external/rust/crates/smoltcp platform/external/rust/crates/smoltcp "$KLEAF_BUILD_BRANCH"
+  clone external/rust/crates/zune-inflate platform/external/rust/crates/zune-inflate "$KLEAF_BUILD_BRANCH"
+  clone bootable/libbootloader platform/bootable/libbootloader gbl-android16
+else
+  # Manifest linkfiles at the workspace root (6.1 WORKSPACE-style Kleaf).
+  mkdir -p build tools
+  ln -sfn ../build/kernel/kleaf/bazel.sh tools/bazel
+  ln -sfn build/kernel/kleaf/bazel.WORKSPACE WORKSPACE
+  ln -sfn kernel/config.sh build/config.sh
+  ln -sfn kernel/build_test.sh build/build_test.sh
+  ln -sfn kernel/multi-switcher.sh build/multi-switcher.sh
+  ln -sfn kernel/abi build/abi
+  ln -sfn kernel/static_analysis build/static_analysis
+
+  # Minimal Kleaf workspace dependencies (repo manifest subset; no common-modules
+  # or device targets, which //common:kernel_aarch64 does not need).
+  clone kernel/configs kernel/configs "$KLEAF_BUILD_BRANCH"
+  clone build/bazel_common_rules platform/build/bazel_common_rules "$KLEAF_BUILD_BRANCH"
+  clone external/bazel-skylib platform/external/bazel-skylib "$KLEAF_BUILD_BRANCH"
+  clone external/stardoc platform/external/stardoc "$KLEAF_BUILD_BRANCH"
+  clone external/python/absl-py platform/external/python/absl-py "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/build-tools platform/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
+  # prebuilts/clang-tools only supplies bindgen for Rust builds; common 6.1
+  # kernel_aarch64 has no Rust toolchain, so skip that multi-hundred-MB clone.
+  clone prebuilts/kernel-build-tools kernel/prebuilts/build-tools "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/bazel/linux-x86_64 platform/prebuilts/bazel/linux-x86_64 "$KLEAF_BUILD_BRANCH"
+  clone prebuilts/jdk/jdk11 platform/prebuilts/jdk/jdk11 "$KLEAF_BUILD_BRANCH"
+
+  # gcc crt objects are needed by the clang host runtime restore below.
+  clone prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 \
+        platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 "$KLEAF_BUILD_BRANCH"
+fi
 
 apply_common_series
 
@@ -361,7 +437,7 @@ fi
 
 cat <<EOF
 
-Bootstrap done ($GKI_VERSION, Kleaf).
+Bootstrap done ($GKI_VERSION, Kleaf${KLEAF_BZLMOD:+, bzlmod}).
   clang:   $CLANG_VERSION (slim)
   ndk:     $NDK_VERSION sysroot
   kmi:     generation $KMI_GENERATION ($ABI_FILE)

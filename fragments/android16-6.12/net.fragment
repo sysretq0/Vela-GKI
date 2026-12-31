@@ -1,0 +1,3 @@
+# Vela 6.12 baseline networking fragment.
+# Stock 6.12 GKI already enables BBR, WireGuard, netfilter and the core
+# networking helpers; networking backports/parity are pending port.

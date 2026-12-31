@@ -1,0 +1,3 @@
+# Vela-GKI android16-6.12 patch series.
+# Baseline 6.12 support needs no common-kernel patches yet; add rebased
+# 6.1 feature patches here as they are separately KMI-validated on 6.12.

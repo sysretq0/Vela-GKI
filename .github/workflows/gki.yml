@@ -1,4 +1,4 @@
-name: Vela-GKI build (5.10 legacy / 6.1 Kleaf)
+name: Vela-GKI build (5.10 / 6.1 / 6.12 Kleaf)
 
 on:
   workflow_call:
@@ -25,7 +25,7 @@ on:
         description: 'Kernel version'
         default: 'android12-5.10'
         type: choice
-        options: [android12-5.10, android14-6.1]
+        options: [android12-5.10, android14-6.1, android16-6.12]
       common_branch:
         description: 'kernel/common branch/tag override (default from descriptor)'
         default: ''
@@ -48,7 +48,6 @@ permissions:
   actions: write
 
 env:
-  CLANG_VERSION: r639965
   TOOLS_REV: master-kernel-build-2021
   GKI_VERSION: ${{ inputs.gki_version || 'android12-5.10' }}
   COMMON_BRANCH: ${{ inputs.common_branch }}
@@ -60,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        gki_version: ${{ fromJSON(github.ref_type == 'tag' && '["android12-5.10","android14-6.1"]' || format('["{0}"]', inputs.gki_version || 'android12-5.10')) }}
+        gki_version: ${{ fromJSON(github.ref_type == 'tag' && '["android12-5.10","android14-6.1","android16-6.12"]' || format('["{0}"]', inputs.gki_version || 'android12-5.10')) }}
     env:
       GKI_VERSION: ${{ matrix.gki_version }}
     runs-on: ubuntu-latest
@@ -78,6 +77,15 @@ jobs:
             echo "ERROR: fuse_bpf compile test is only supported for android12-5.10" >&2
             exit 1
           fi
+
+      - name: Resolve version metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          # shellcheck source=scripts/gki-common.sh
+          . scripts/gki-common.sh
+          gki_load_version "$GKI_VERSION"
+          echo "clang_version=$CLANG_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Install host packages
         run: |
@@ -165,14 +173,27 @@ jobs:
             kernel
             external
             prebuilts
-          key: gki-6.1-tools-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ hashFiles('versions/android14-6.1.conf', 'patches/android14-6.1/workspace/kernel-build/*') }}
+          key: gki-6.1-tools-${{ runner.os }}-${{ steps.meta.outputs.clang_version }}-${{ hashFiles('versions/android14-6.1.conf', 'patches/android14-6.1/workspace/kernel-build/*') }}
+
+      - name: Restore pinned Kleaf bzlmod tools cache (6.12)
+        id: kleaf-612-tools-cache
+        if: env.GKI_VERSION == 'android16-6.12'
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            build
+            bootable
+            external
+            prebuilts
+            tools
+          key: gki-6.12-tools-${{ runner.os }}-${{ steps.meta.outputs.clang_version }}-${{ hashFiles('versions/android16-6.12.conf', 'patches/android16-6.12/series', 'bootstrap-gki.sh') }}
 
       - name: Restore slim AOSP Clang cache
         id: clang-cache
         uses: actions/cache/restore@v6
         with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-${{ runner.os }}
+          path: toolchain/clang-${{ steps.meta.outputs.clang_version }}
+          key: aosp-clang-${{ steps.meta.outputs.clang_version }}-kernel-slim-${{ runner.os }}
 
       - name: Restore ccache
         id: ccache-restore
@@ -211,7 +232,6 @@ jobs:
         env:
           GKI_VERSION: ${{ env.GKI_VERSION }}
           COMMON_BRANCH: ${{ env.COMMON_BRANCH }}
-          CLANG_VERSION: ${{ env.CLANG_VERSION }}
         run: ./bootstrap-gki.sh
 
       - name: Save pinned prebuilt tools cache
@@ -234,7 +254,19 @@ jobs:
             kernel
             external
             prebuilts
-          key: gki-6.1-tools-${{ runner.os }}-${{ env.CLANG_VERSION }}-${{ hashFiles('versions/android14-6.1.conf', 'patches/android14-6.1/workspace/kernel-build/*') }}
+          key: gki-6.1-tools-${{ runner.os }}-${{ steps.meta.outputs.clang_version }}-${{ hashFiles('versions/android14-6.1.conf', 'patches/android14-6.1/workspace/kernel-build/*') }}
+
+      - name: Save pinned Kleaf bzlmod tools cache (6.12)
+        if: env.GKI_VERSION == 'android16-6.12' && steps.kleaf-612-tools-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            build
+            bootable
+            external
+            prebuilts
+            tools
+          key: gki-6.12-tools-${{ runner.os }}-${{ steps.meta.outputs.clang_version }}-${{ hashFiles('versions/android16-6.12.conf', 'patches/android16-6.12/series', 'bootstrap-gki.sh') }}
 
       - name: Build pahole 1.31 (needed for BTF on 5.10)
         if: env.GKI_VERSION == 'android12-5.10' && steps.pahole-cache.outputs.cache-hit != 'true'
@@ -272,11 +304,12 @@ jobs:
         if: steps.clang-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
-          path: toolchain/clang-${{ env.CLANG_VERSION }}
-          key: aosp-clang-${{ env.CLANG_VERSION }}-kernel-slim-${{ runner.os }}
+          path: toolchain/clang-${{ steps.meta.outputs.clang_version }}
+          key: aosp-clang-${{ steps.meta.outputs.clang_version }}-kernel-slim-${{ runner.os }}
 
       # Version-aware build: 5.10 uses Hermetic build.sh (clang 24 from
-      # gki-local.config); 6.1 uses Kleaf (tools/bazel + vela_defconfig.fragment).
+      # gki-local.config); 6.1 uses Kleaf WORKSPACE; 6.12 uses Kleaf bzlmod
+      # (Rust toolchain + NDK r27, LTO=none required for Rust+BTF).
       - name: Build GKI
         id: compile-kernel
         env:
@@ -403,21 +436,37 @@ jobs:
           name: Vela-GKI-android14-6.1-AnyKernel3
           path: ak3zip/android14-6.1
 
+      - name: Download 6.12 dist artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: Vela-GKI-android16-6.12-dist
+          path: dist/android16-6.12
+
+      - name: Download 6.12 AnyKernel3 artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: Vela-GKI-android16-6.12-AnyKernel3
+          path: ak3zip/android16-6.12
+
       - name: Prepare release assets
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
           KREL_5_10="$(cat dist/android12-5.10/kernel.release)"
           KREL_6_1="$(cat dist/android14-6.1/kernel.release)"
+          KREL_6_12="$(cat dist/android16-6.12/kernel.release)"
           (cd ak3zip/android12-5.10 && sha256sum -c "Vela-GKI-android12-5.10-AnyKernel3.zip.sha256")
           (cd ak3zip/android14-6.1 && sha256sum -c "Vela-GKI-android14-6.1-AnyKernel3.zip.sha256")
+          (cd ak3zip/android16-6.12 && sha256sum -c "Vela-GKI-android16-6.12-AnyKernel3.zip.sha256")
           mkdir -p release
           cp "ak3zip/android12-5.10/Vela-GKI-android12-5.10-AnyKernel3.zip" "release/Vela-GKI-${TAG}-5.10-AnyKernel3.zip"
           cp "ak3zip/android14-6.1/Vela-GKI-android14-6.1-AnyKernel3.zip" "release/Vela-GKI-${TAG}-6.1-AnyKernel3.zip"
+          cp "ak3zip/android16-6.12/Vela-GKI-android16-6.12-AnyKernel3.zip" "release/Vela-GKI-${TAG}-6.12-AnyKernel3.zip"
           NOTES="${RUNNER_TEMP}/NOTES.md"
           sed -e "s|@TAG@|${TAG}|g" \
               -e "s|@KREL_5_10@|${KREL_5_10}|g" \
               -e "s|@KREL_6_1@|${KREL_6_1}|g" \
+              -e "s|@KREL_6_12@|${KREL_6_12}|g" \
               -e "s|@REPO@|${GITHUB_REPOSITORY}|g" \
               .github/RELEASE_NOTES.md > "${NOTES}"
 

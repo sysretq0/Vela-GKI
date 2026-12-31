@@ -6,6 +6,9 @@ A custom Android GKI kernel tree supporting two ACK baselines:
   Clang 24 and the legacy `build/build.sh` backend.
 - **Android 14-6.1 (new, prerelease)** — stock Android 14-6.1 generation-11
   KMI, built with Kleaf, Clang r639965 and the NDK r26 sysroot.
+- **Android 16-6.12 (baseline, prerelease)** — stock Android 16-6.12
+  generation-7 KMI, built with Kleaf bzlmod, Clang r536225, Rust 1.82.0.p2
+  and the NDK r27 sysroot.
 
 Flashing replaces only the boot kernel; vendor and system partitions stay
 untouched.
@@ -13,9 +16,10 @@ untouched.
 **Kernels:**
 - 5.10: `@KREL_5_10@`
 - 6.1: `@KREL_6_1@`
+- 6.12: `@KREL_6_12@`
 
-**KMI:** android12-9 (5.10) or android14-11 (6.1), stock GKI symbol list
-preserved
+**KMI:** android12-9 (5.10), android14-11 (6.1), or android16-7 (6.12);
+stock GKI symbol list preserved
 
 ## Release status
 
@@ -24,7 +28,9 @@ series and runs each series' KMI gate; 6.1 passes full kernel compilation,
 config assertions, BTF verification and the STG KMI check
 (`android/abi_gki_aarch64.stg`), but it has **not yet been booted or tested
 on a 6.1 device**. Treat 6.1 as experimental until on-device validation is
-recorded.
+recorded. The new 6.12 baseline adds the Rust toolchain and builds
+`rust_binder.ko`; it is CI-built and has not been booted on a 6.12 device
+either.
 
 The 5.10 tree remains the device-tested baseline. `v2.2.0` booted successfully
 on device: BBRv3, Droidspaces, Android 17 QPR2 BPF compatibility and MGLRU
@@ -120,19 +126,41 @@ mismatches.
   MGLRU, binder dbitmap and FUSE-BPF are already upstream in 6.1; FUSE-BPF
   stays off by default.
 
+## 6.12 highlights (baseline, prerelease)
+
+- **Linux 6.12.123 ACK** (`android16-6.12-lts`, KMI generation 7), built with
+  the `main-kernel-2025` Kleaf bzlmod workspace and Clang r536225.
+- **Rust is part of the build** — `CONFIG_RUST=y`,
+  `CONFIG_RUST_INLINE_HELPERS=y`, `CONFIG_ANDROID_BINDER_IPC_RUST=m`; Rust
+  1.82.0.p2 and the `prebuilts/clang-tools` bindgen are provisioned, and
+  `rust_binder.ko` is in the GKI module list. Builds use `LTO=none` because
+  6.12's Kconfig disables Rust when BTF and LTO are both enabled.
+- **NDK r27 sysroot** — r30/r29/r28 were tried first but no longer ship the
+  android31 sysroot crt objects required by Kleaf's `ndk.BUILD` for the
+  `aarch64-linux-android31` triple.
+- **Stock 6.12 baseline retained** — BBR, WireGuard, MGLRU, BTF/BPF, FUSE-BPF
+  and the stock netfilter/ipset configuration are kept as shipped by the
+  6.12 GKI defconfig. Droidspaces config, SYSVIPC KABI adaptation, BBRv3,
+  NTSync, ADIOS and the other 6.1 feature backports still need 6.12 ports.
+- **Same release shape and installer** — padded shallow-clone count in
+  `uname -r` (`6.12.123-android16-7-000NN-g<hash>`, `-Vela-GKI` on tagged
+  releases) and a slot-aware AnyKernel3 zip (`anykernel/android16-6.12.sh`).
+
 ## Install
 
 1. Download the package for your kernel series:
-   `Vela-GKI-@TAG@-5.10-AnyKernel3.zip` or
-   `Vela-GKI-@TAG@-6.1-AnyKernel3.zip`.
+   `Vela-GKI-@TAG@-5.10-AnyKernel3.zip`,
+   `Vela-GKI-@TAG@-6.1-AnyKernel3.zip`, or
+   `Vela-GKI-@TAG@-6.12-AnyKernel3.zip`.
 2. Flash it with Kernel Flasher (AnyKernel3 mode) or another
    AnyKernel3-compatible flasher. Keep a backup of your stock boot image.
    The installer verifies the target boot image matches the package's kernel
-   series and KMI (`android12-9` for 5.10, `android14-11` for 6.1); if you
-   intentionally need an override, add an empty `allow-any-5.10` or
-   `allow-any-6.1` file to the zip root.
+   series and KMI (`android12-9` for 5.10, `android14-11` for 6.1,
+   `android16-7` for 6.12); if you intentionally need an override, add an
+   empty `allow-any-5.10`, `allow-any-6.1` or `allow-any-6.12` file to the
+   zip root.
 3. Reboot and verify with `adb shell uname -r` - it should report
-   `@KREL_5_10@` on 5.10 or `@KREL_6_1@` on 6.1.
+   `@KREL_5_10@` on 5.10, `@KREL_6_1@` on 6.1, or `@KREL_6_12@` on 6.12.
 
 ## Quick checks
 
@@ -170,12 +198,25 @@ mismatches.
   ACL/xattr, IPv6 NAT); report any 6.1-specific issues before relying on this
   build as stable.
 
+### 6.12
+
+- `uname -r` reports `@KREL_6_12@` (6.12 device; KMI suffix `-android16-7`).
+- `lsmod` shows `rust_binder` when `binder.impl=rust` is used, and stock
+  vendor modules load without symbol-version errors.
+- `cat /proc/sys/net/ipv4/tcp_congestion_control` reports `cubic` or another
+  selected congestion control (stock 6.12 default); BBR is available.
+- `/sys/kernel/btf/vmlinux` exists; `dmesg` shows no new Rust/BTF/BPF errors.
+- Droidspaces checks are pending the 6.12 config port; report any 6.12 boot
+  or module issues before treating this baseline as stable.
+
 ## Assets
 
 - `Vela-GKI-@TAG@-5.10-AnyKernel3.zip` - 5.10 flashable kernel package
   (android12-9 KMI)
 - `Vela-GKI-@TAG@-6.1-AnyKernel3.zip` - 6.1 flashable kernel package
   (android14-11 KMI, prerelease)
+- `Vela-GKI-@TAG@-6.12-AnyKernel3.zip` - 6.12 baseline flashable kernel
+  package (android16-7 KMI, Rust, prerelease)
 
 Raw kernel artifacts (`Image`, `System.map`, ABI/KMI files, kernel
 headers) are kept in the workflow run's build artifacts and are not

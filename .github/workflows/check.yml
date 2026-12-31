@@ -35,3 +35,11 @@ jobs:
       gki_version: android14-6.1
       lto: thin
       fuse_bpf: false
+
+  build-6-12:
+    needs: static
+    uses: ./.github/workflows/gki.yml
+    with:
+      gki_version: android16-6.12
+      lto: none
+      fuse_bpf: false

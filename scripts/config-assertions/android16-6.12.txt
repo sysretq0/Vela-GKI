@@ -1,0 +1,21 @@
+# Exact lines expected in the built android16-6.12 .config
+# (out/android16-6.12/common/.config).
+# One assertion per line; '#' comments and blank lines are ignored.
+CONFIG_DEBUG_INFO_BTF=y
+CONFIG_MODVERSIONS=y
+CONFIG_MODULE_ALLOW_BTF_MISMATCH=y
+CONFIG_BPF_SYSCALL=y
+CONFIG_LRU_GEN=y
+CONFIG_LRU_GEN_ENABLED=y
+CONFIG_FUSE_FS=y
+CONFIG_FUSE_BPF=y
+CONFIG_OVERLAY_FS=y
+CONFIG_TMPFS=y
+CONFIG_WIREGUARD=y
+CONFIG_TCP_CONG_ADVANCED=y
+CONFIG_TCP_CONG_BBR=y
+
+# Rust is part of the 6.12 Android GKI baseline (Rust Binder module)
+CONFIG_RUST=y
+CONFIG_RUST_INLINE_HELPERS=y
+CONFIG_ANDROID_BINDER_IPC_RUST=m

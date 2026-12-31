@@ -1,0 +1,2 @@
+# Droidspaces container support for 6.12 is pending a KABI review; the stock
+# 6.12 GKI baseline is kept unchanged in this first support commit.

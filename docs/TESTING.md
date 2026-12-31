@@ -157,6 +157,22 @@ required before calling a build good.
 Status: bootstrap + Kleaf `kernel_aarch64_config` and the STG KMI parser are
 validated locally; full compile/CI build and device test are pending.
 
+## 6.12 (`android16-6.12`) boot checklist
+
+Status: bootstrap + bzlmod Kleaf `kernel_aarch64_config` with Rust 1.82.0.p2
+(`CONFIG_RUST=y`, `CONFIG_ANDROID_BINDER_IPC_RUST=m`) and NDK r27 are validated
+locally; full compile/STG KMI CI build and device test are pending. LTO is
+forced to `none` because 6.12 disables Rust when BTF and LTO are both enabled.
+
+- `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…` on manual/local
+  builds and `…-Vela-GKI` on tagged builds; confirm no `-maybe-dirty`.
+- Stock vendor modules load without `disagrees about version of symbol`
+  errors; test `binder.impl=rust` and `lsmod | grep rust_binder` on a 6.12
+  device.
+- `/sys/kernel/btf/vmlinux` exists; `dmesg` has no new Rust/BTF/BPF errors.
+- BBR/WireGuard/MGLRU and stock 6.12 networking helpers work; Droidspaces
+  config and 6.1 feature backports are not ported to 6.12 yet.
+
 - `adb shell uname -r` reports `6.1.196-android14-11-000NN-g…` (KMI
   generation 11, padded shallow-clone count) on manual/local builds, and
   `6.1.196-android14-11-000NN-g…-Vela-GKI` on tagged release builds; confirm
