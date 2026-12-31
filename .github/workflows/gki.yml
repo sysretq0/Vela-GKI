@@ -86,6 +86,11 @@ jobs:
           . scripts/gki-common.sh
           gki_load_version "$GKI_VERSION"
           echo "clang_version=$CLANG_VERSION" >> "$GITHUB_OUTPUT"
+          if [ "${KLEAF_BZLMOD:-0}" = "1" ]; then
+            echo "clang_profile=rust" >> "$GITHUB_OUTPUT"
+          else
+            echo "clang_profile=slim" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install host packages
         run: |
@@ -193,7 +198,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: toolchain/clang-${{ steps.meta.outputs.clang_version }}
-          key: aosp-clang-${{ steps.meta.outputs.clang_version }}-kernel-slim-${{ runner.os }}
+          key: aosp-clang-${{ steps.meta.outputs.clang_version }}-${{ steps.meta.outputs.clang_profile }}-${{ runner.os }}
 
       - name: Restore ccache
         id: ccache-restore
@@ -305,7 +310,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: toolchain/clang-${{ steps.meta.outputs.clang_version }}
-          key: aosp-clang-${{ steps.meta.outputs.clang_version }}-kernel-slim-${{ runner.os }}
+          key: aosp-clang-${{ steps.meta.outputs.clang_version }}-${{ steps.meta.outputs.clang_profile }}-${{ runner.os }}
 
       # Version-aware build: 5.10 uses Hermetic build.sh (clang 24 from
       # gki-local.config); 6.1 uses Kleaf WORKSPACE; 6.12 uses Kleaf bzlmod
