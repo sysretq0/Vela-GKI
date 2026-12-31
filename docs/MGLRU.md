@@ -3,6 +3,10 @@
 Vela-GKI carries a backport of the Multi-Gen LRU (MGLRU) reclaim
 implementation for Android 12 / Linux 5.10.
 
+Status on 6.1/6.12: MGLRU is native upstream in both trees and enabled via
+`CONFIG_LRU_GEN=y`/`CONFIG_LRU_GEN_ENABLED=y`; this document describes only the
+5.10 backport and its ABI constraints.
+
 ## Provenance
 
 - Base: Google Android Common Kernel backport of Yu Zhao's MGLRU v14

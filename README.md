@@ -1,4 +1,4 @@
-# Vela-GKI (5.10 legacy + 6.1 Kleaf)
+# Vela-GKI (5.10 legacy + 6.1 Kleaf + 6.12 bzlmod)
 
 A generic GKI 2.0 kernel for Android devices, built from the
 [Android Common Kernel](https://android.googlesource.com/kernel/common/) and
@@ -13,19 +13,25 @@ Three ACK bases are supported from one repo and one shallow-clone bootstrap:
 | `android14-6.1` | `android14-6.1-lts` | 6.1.196 | Kleaf (`tools/bazel`) | r639965 (24.0.1) | r26 sysroot | gen 11 | `abi_gki_aarch64.stg` | `out/android14-6.1/dist` |
 | `android16-6.12` | `android16-6.12-lts` | 6.12.123 | Kleaf bzlmod (`MODULE.bazel`) | r536225 (19.0.1) | r27 sysroot | gen 7 | `gki/aarch64/abi.stg` | `out/android16-6.12/dist` |
 
-`android14-6.1` is new: its bootstrap, Kleaf workspace, fragment merge and KMI
-checker are validated locally through the Kleaf `kernel_aarch64_config` stage.
-The full 6.1 kernel compile and on-device boot test are pending CI/device
-validation.
+`android14-6.1` is the Android 14 baseline: its bootstrap, Kleaf workspace,
+fragment merge, config assertions, full compile and STG KMI check have passed
+CI. Its pre-reflex 5.10 parity backports (clk hashtable, XZ ARM64 BCJ, arm64
+pgtables batching, cpuset v2-mode fix and zstd 1.5.7) are in the patch series;
+the latest series is pending CI validation and no 6.1 device boot has been
+recorded yet.
 
-`android16-6.12` is the new Rust-enabled baseline: Kleaf bzlmod workspace,
+`android16-6.12` is the Rust-enabled baseline: Kleaf bzlmod workspace,
 stock Clang r536225 (Clang 19.0.1, the compiler that produced the Android 6.12
 STG ABI), NDK r27 sysroot, Rust 1.82.0.p2/bindgen and `rust_binder.ko`.
 It requires `LTO=none` because 6.12's Kconfig disables Rust when BTF and LTO
 are both enabled; rustc's LLVM 19 matches Clang 19, so
-`CONFIG_RUST_INLINE_HELPERS` stays enabled. It is validated locally through
-the `kernel_aarch64_config` stage with the full patch series; full
-compile/on-device testing is pending.
+`CONFIG_RUST_INLINE_HELPERS` stays enabled. CI build, BTF and STG KMI passed
+with this stock Clang 19 toolchain. Clang 24 was evaluated and rejected for
+6.12: fixing `gendwarfksyms` to canonical comma output changes 103 STG CRCs
+because the stock ABI encodes Clang 19's legacy comma omissions. The pre-reflex
+backports (zstd 1.5.7 and cpuset v2-mode fix; XZ/pgtables/clk/LZO/CMA/dbitmap
+are already upstream) are in the series; latest series CI and device boot are
+pending.
 
 ## Device status (5.10)
 
@@ -37,7 +43,8 @@ BPF compatibility worked, MGLRU worked well, and the clk global lookup made
 boot noticeably faster. BORE 7.0.0 tested poorly (higher heat) and is now
 compiled in but disabled by default. Reflex 0.4.0 was tested on device by the
 maintainer. The post-v2.2.0 patch/CI cleanup commits are statically checked
-only; their build/device retest is pending. See `docs/TESTING.md` for the
+only; their build/device retest is pending. The 6.1 and 6.12 kernels have CI
+builds but have not been booted on device. See `docs/TESTING.md` for the
 remaining matrix.
 
 ## Features
@@ -70,6 +77,12 @@ remaining matrix.
   full netfilter/ipset/CAKE helper set
 - BBRv3 + PLB congestion control by default (`CONFIG_DEFAULT_BBR3=y`), plus
   NTSync (`/dev/ntsync`) and ADIOS 4.0.0-rc1 (opt-in) 6.1 backports
+- Pre-reflex 5.10 parity backports: clk global-lookup hashtable, XZ ARM64 BCJ
+  decoder (`CONFIG_XZ_DEC_ARM64`), arm64 page-table population batching with
+  deferred DSB/ISB, cpuset v2-mode race fix and zstd 1.5.7 split-layout
+  upgrade. LZO safe compressor (CVE-2025-38068), CMA-skip reclaim, binder
+  descriptor bitmap, `futex_waitv`, MGLRU and FUSE-BPF are already upstream in
+  6.1; FUSE-BPF stays off by default
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -81,11 +94,10 @@ remaining matrix.
   release builds append `-Vela-GKI`, manual/local builds omit it
 - Same AnyKernel3 flow (`anykernel/android14-6.1.sh`), slot-aware boot install
 
-Not yet ported to 6.1 (keep the 6.1 series minimal until each is rebased and
-device-tested): BORE 7.0.0, Reflex CPUFreq, container security backports, clk
-hashtable, and zstd/LZO/XZ/arm64-mm/CMA backports. Futex_waitv, MGLRU, binder
-dbitmap and FUSE-BPF are already upstream in 6.1; FUSE-BPF stays off by
-default. See `docs/ROADMAP.md`.
+Still not ported to 6.1: BORE 7.0.0 (the 5.10 patch is CFS-only and 6.1 uses
+EEVDF) and Reflex CPUFreq. The container overlayfs and nf_log parts of 0190
+are already present in 6.1; only its cpuset v2-mode fix was missing and is now
+included. See `docs/ROADMAP.md`.
 
 ### 6.12 baseline (`android16-6.12`)
 
@@ -103,13 +115,18 @@ default. See `docs/ROADMAP.md`.
   NTSync (`/dev/ntsync`), ADIOS 4.0.0-rc1 opt-in, single-slot SYSVIPC KABI,
   `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` (1M default), Droidspaces and
   netfilter/ipset/CAKE/WireGuard config fragments; FUSE-BPF stays off
+- Pre-reflex 5.10 parity backports: zstd 1.5.7 split-layout upgrade and the
+  cpuset v2-mode cache fix. XZ ARM64 BCJ, arm64 page-table batching, clk
+  global-lookup hashtable, LZO safe compressor, CMA-skip reclaim, binder
+  descriptor bitmap, `futex_waitv`, MGLRU and FUSE-BPF are already upstream
+  in 6.12; the overlayfs and nf_log parts of 0190 are also already present
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
   `gki/aarch64/abi.stg`
 
 ## Requirements
 
-- An unlocked device running a compatible GKI kernel (5.10 for the 5.10 build,
-  6.1 for the 6.1 build)
+- An unlocked device running a compatible GKI kernel (5.10, 6.1 or 6.12 for
+  the matching package)
 - A custom recovery or Kernel Flasher for zip installation
 - For 6.1 builds: host `rsync` on `PATH` (Kleaf hermetic tools use it)
 - Back up your stock `boot` image before flashing
@@ -119,12 +136,12 @@ default. See `docs/ROADMAP.md`.
 1. Download `Vela-GKI-<version>-AnyKernel3.zip` for your kernel series.
 2. Flash it with Kernel Flasher, TWRP, or Lineage recovery. The zip refuses to
    flash onto a mismatched target kernel series/KMI unless you add
-   `allow-any-5.10` / `allow-any-6.1` to the zip.
+   `allow-any-5.10` / `allow-any-6.1` / `allow-any-6.12` to the zip.
 3. Reboot. If the device does not boot, restore your stock `boot` image.
 
 ## Building
 
-One bootstrap for both backends (depth-1 git clones, no `repo sync`):
+One bootstrap for all three backends (depth-1 git clones, no `repo sync`):
 
 ```bash
 # 5.10 (default): shallow clones + pruned Clang, build/build.sh backend
@@ -144,8 +161,8 @@ GKI_VERSION=android16-6.12 ./scripts/verify-build.sh
 
 Build artifacts are staged in `out/<GKI_VERSION>/{common,dist}` (Image, vmlinux,
 System.map, Module.symvers, kernel.release, `.config`). `scripts/verify-build.sh`
-runs config assertions, the KMI check (XML on 5.10, STG on 6.1), the kernel
-release check and BTF verification.
+runs config assertions, the KMI check (XML on 5.10, STG on 6.1 and 6.12), the
+kernel release check and BTF verification.
 
 Useful options:
 
@@ -170,9 +187,10 @@ instead of a full `repo sync`, and restores the small clang runtime pieces
 Kleaf uses `--config=stamp` with a minimal `vela-manifest.xml` so the kernel
 release keeps the stock `-android14-11` KMI suffix.
 
-`bootstrap-gki.sh` fetches AOSP Clang (`CLANG_VERSION`, default `r639965`),
-applies each version's `patches/<version>/series` to `common` as commits, and
-writes `gki-local.config` (5.10) or `common/vela_defconfig.fragment` (6.1).
+`bootstrap-gki.sh` fetches AOSP Clang using each descriptor's `CLANG_VERSION`
+(`r639965` for 5.10/6.1, stock `r536225` for 6.12), applies each version's
+`patches/<version>/series` to `common` as commits, and writes
+`gki-local.config` (5.10) or `common/vela_defconfig.fragment` (6.1/6.12).
 
 BTF generation on 5.10 needs pahole 1.26 or newer (1.31 recommended); the
 GitHub Actions workflow builds it automatically and packages the AnyKernel3
@@ -199,7 +217,7 @@ scripts/preflight.sh       cheap pre-build checks
 scripts/setup-google-clang.sh  pruned AOSP Clang fetch
 scripts/clang-kleaf.BUILD.bazel  Bazel 6-compatible clang package BUILD
 anykernel/<version>.sh     AnyKernel3 install script per kernel series
-.github/workflows/         CI: 5.10 full LTO + 6.1 Kleaf builds
+.github/workflows/         CI: 5.10 legacy + 6.1/6.12 Kleaf builds
 docs/                      feature/testing/KMI notes
 ```
 

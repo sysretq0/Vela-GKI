@@ -23,14 +23,16 @@ stock GKI symbol list preserved
 
 ## Release status
 
-This release is a **prerelease** for the 6.1 work. CI builds both kernel
-series and runs each series' KMI gate; 6.1 passes full kernel compilation,
-config assertions, BTF verification and the STG KMI check
-(`android/abi_gki_aarch64.stg`), but it has **not yet been booted or tested
-on a 6.1 device**. Treat 6.1 as experimental until on-device validation is
-recorded. The new 6.12 support adds the Rust toolchain (building
-`rust_binder.ko`) plus the Vela 6.1 parity patches; it is CI-built and has
-not been booted on a 6.12 device either.
+This release is a **prerelease** for the 6.1 and 6.12 work. CI builds all
+three kernel series and runs each series' KMI gate; 6.1 and 6.12 pass full
+kernel compilation, config assertions, BTF verification and their STG KMI
+checks (`android/abi_gki_aarch64.stg` for 6.1 and `gki/aarch64/abi.stg` for
+6.12). 6.12 uses the stock Clang r536225 (Clang 19) toolchain that produced
+the official STG ABI. Neither 6.1 nor 6.12 has been booted or tested on a
+matching device yet; treat both as experimental until on-device validation is
+recorded. The latest pre-reflex parity backport batch is in the tree and is
+being validated by CI; check the corresponding workflow run for the current
+result.
 
 The 5.10 tree remains the device-tested baseline. `v2.2.0` booted successfully
 on device: BBRv3, Droidspaces, Android 17 QPR2 BPF compatibility and MGLRU
@@ -121,10 +123,15 @@ mismatches.
 - **Same release shape and installer** — padded shallow-clone count in
   `uname -r` (`6.1.196-android14-11-000NN-g<hash>`, `-Vela-GKI` on tagged
   releases) and a slot-aware AnyKernel3 zip (`anykernel/android14-6.1.sh`).
-- **Not yet ported to 6.1** - BORE 7.0.0, Reflex CPUFreq, container security
-  backports, clk hashtable, and zstd/LZO/XZ/arm64-mm/CMA backports. Futex_waitv,
-  MGLRU, binder dbitmap and FUSE-BPF are already upstream in 6.1; FUSE-BPF
-  stays off by default.
+- **Pre-reflex 5.10 parity backports** - clk global-lookup hashtable, XZ
+  ARM64 BCJ decoder, arm64 page-table population batching with deferred
+  DSB/ISB, cpuset v2-mode race fix, and zstd 1.5.7 split-layout upgrade. LZO
+  safe compressor, CMA-skip reclaim, `futex_waitv`, MGLRU, binder descriptor
+  bitmap and FUSE-BPF are already upstream in 6.1; FUSE-BPF stays off by
+  default. Overlayfs and nf_log container security fixes are also already
+  present, so only the cpuset part of 0190 was ported.
+- **Not yet ported to 6.1** - BORE 7.0.0 (5.10 patch is CFS-only; 6.1 uses
+  EEVDF) and Reflex CPUFreq.
 
 ## 6.12 highlights (new, prerelease)
 
@@ -145,6 +152,12 @@ mismatches.
   SYSVIPC KABI, `vm.max_map_count` default 1048576, Droidspaces config
   (namespaces/devtmpfs/macvlan/tmpfs ACL+xattr/netfilter/ipset), CAKE and
   WireGuard. FUSE-BPF stays off by default.
+- **Pre-reflex parity additions** — zstd 1.5.7 split-layout upgrade and cpuset
+  v2-mode cache fix. XZ ARM64 BCJ, arm64 page-table batching, clk global
+  lookup hashtable, LZO safe compressor, CMA-skip reclaim, binder descriptor
+  bitmap, `futex_waitv`, MGLRU and overlayfs/nf_log container fixes are
+  already upstream in 6.12. Clang 24 was rejected for 6.12 because fixing
+  `gendwarfksyms` changes 103 STG CRCs; stock Clang 19 matches the ABI.
 - **Same release shape and installer** — padded shallow-clone count in
   `uname -r` (`6.12.123-android16-7-000NN-g<hash>`, `-Vela-GKI` on tagged
   releases) and a slot-aware AnyKernel3 zip (`anykernel/android16-6.12.sh`).

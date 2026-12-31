@@ -1,6 +1,6 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-> Status: as of patch series through 0150 (futex_waitv, POSIX MQ, single-slot SYSVIPC) plus the Droidspaces config set; latest build booted and device-tested 2026-12-29 (BORE default off after heat regression). Backport sources
+> Status: 5.10 series through 0200 (Reflex CPUFreq) plus the Droidspaces config set; latest 5.10 build booted and device-tested 2026-12-29 (BORE default off after heat regression). Pre-reflex features missing from 6.1/6.12 have been propagated where applicable (see "6.1/6.12 propagation" below). Backport sources
 > are our own CloudFox-Kernel
 > (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
 > `android12-5.10-cloudfox` (73 commits ahead of its
@@ -96,6 +96,25 @@ with `echo 1`. See `docs/BORE.md`.
 - MGLRU (older v14 backport): worked well; known limitations remain in
   `docs/MGLRU.md`.
 - clk global lookup: boot is noticeably faster.
+
+## 6.1/6.12 propagation
+
+The 5.10 series is the source for the pre-reflex parity pass:
+
+- **6.1** — ported `0100` clk hashtable (`0060`), `0075` XZ ARM64 BCJ
+  (`0062`), `0080`+`0085` arm64 pgtables (`0064`), the remaining `0190`
+  cpuset v2-mode fix (`0066`), and `0064` zstd v1.5.7 (`0068`). LZO safe
+  compressor, CMA skip, `futex_waitv`, MGLRU, binder dbitmap, FUSE-BPF and
+  the overlayfs/nf_log parts of `0190` were already present upstream.
+  BORE `0130` (CFS-only, 6.1 is EEVDF) and Reflex `0200` are not ported.
+- **6.12** — ported zstd v1.5.7 (`0068`) and the cpuset v2-mode fix (`0066`).
+  XZ ARM64 BCJ, arm64 pgtables, clk hashtable, LZO safe compressor, CMA skip,
+  binder dbitmap, `futex_waitv`, MGLRU, FUSE-BPF and overlayfs/nf_log fixes
+  are already upstream. BORE `0130` (EEVDF port) and Reflex `0200` are not
+  ported.
+- 6.12 uses stock Clang r536225 (Clang 19): Clang 24 exposes legacy
+  `gendwarfksyms` comma differences and a canonical gendwarfksyms fix changes
+  103 STG CRCs; see the 6.12 README/ROADMAP notes.
 
 ## Droidspaces compatibility
 

@@ -9,6 +9,8 @@ max_map_count (0160), ADIOS (0170), binder bitmap (0180) and container
 security fixes (0190). Reflex 0.4.0 (0200) was subsequently tested on device
 by the maintainer. The post-v2.2.0 patch/CI cleanup commits (f960572, 80f5515)
 are static/preflight-verified only; their CI build/device retest is pending.
+The 6.1 and 6.12 trees have CI builds (6.12 with stock Clang 19) but no
+on-device boot test yet; the latest pre-reflex parity batch is pending CI.
 
 ### Device validation results (reported on device, 2026-12-29)
 
@@ -154,18 +156,27 @@ required before calling a build good.
 
 ## 6.1 (`android14-6.1`) boot checklist
 
-Status: bootstrap + Kleaf `kernel_aarch64_config` and the STG KMI parser are
-validated locally; full compile/CI build and device test are pending.
+Status: the 6.1 bootstrap, Kleaf workspace, config assertions, full compile,
+BTF and STG KMI check have passed CI. The pre-reflex 5.10 parity backports
+(clk hashtable `0060`, XZ ARM64 BCJ `0062`, arm64 pgtables `0064`, cpuset fix
+`0066`, zstd 1.5.7 `0068`) are now in the series; their latest CI validation
+is pending and **no 6.1 device boot has been recorded yet**. LZO safe
+compressor, CMA skip, `futex_waitv`, MGLRU, binder dbitmap and FUSE-BPF are
+upstream in 6.1. BORE and Reflex are not ported.
 
 ## 6.12 (`android16-6.12`) boot checklist
 
-Status: bootstrap + bzlmod Kleaf `kernel_aarch64_config` with stock Clang
-r536225 (Clang 19), Rust 1.82.0.p2 (`CONFIG_RUST=y`,
-`CONFIG_RUST_INLINE_HELPERS=y`, `CONFIG_ANDROID_BINDER_IPC_RUST=m`), NDK r27
-and the full 6.12 patch series (SYSVIPC single-slot, max_map_count, BBRv3,
-NTSync, ADIOS, Droidspaces config) are validated locally; full compile/STG KMI
-CI build and device test are pending. LTO is forced to `none` because 6.12
-disables Rust when BTF and LTO are both enabled.
+Status: the 6.12 bootstrap, bzlmod Kleaf build, config assertions, BTF and STG
+KMI check have passed CI with stock Clang r536225 (Clang 19), Rust 1.82.0.p2
+(`CONFIG_RUST=y`, `CONFIG_RUST_INLINE_HELPERS=y`,
+`CONFIG_ANDROID_BINDER_IPC_RUST=m`) and NDK r27. The pre-reflex parity
+backports (cpuset fix `0066`, zstd 1.5.7 `0068`; XZ ARM64 BCJ, pgtables, clk
+hashtable, LZO safe, CMA skip and binder dbitmap are already upstream) are in
+the series; latest CI validation is pending and **no 6.12 device boot has been
+recorded yet**. LTO is forced to `none` because 6.12's Kconfig disables Rust
+when BTF and LTO are both enabled. Clang 24 is intentionally not used: its
+DWARF sharing exposes legacy `gendwarfksyms` comma differences and fixing the
+script changes 103 STG CRCs; stock Clang 19 matches the STG ABI.
 
 - `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…` on manual/local
   builds and `…-Vela-GKI` on tagged builds; confirm no `-maybe-dirty`.
@@ -174,7 +185,9 @@ disables Rust when BTF and LTO are both enabled.
   device.
 - `/sys/kernel/btf/vmlinux` exists; `dmesg` has no new Rust/BTF/BPF errors.
 - BBR/WireGuard/MGLRU and stock 6.12 networking helpers work; Droidspaces
-  config and 6.1 feature backports are not ported to 6.12 yet.
+  config and pre-reflex 5.10 parity backports are included. Check zstd version
+  (`/proc/crypto` zstd / f2fs compression), page-table boot sanity, cpuset v2
+  container behavior and `clk_summary` as in the 5.10 checklist.
 
 - `adb shell uname -r` reports `6.1.196-android14-11-000NN-g…` (KMI
   generation 11, padded shallow-clone count) on manual/local builds, and

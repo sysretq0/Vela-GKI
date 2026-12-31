@@ -4,6 +4,10 @@ Vela-GKI carries a backport of **BORE 7.0.0** (Burst-Oriented Response
 Enhancer) by Masahito Suzuki (`firelzrd/bore-scheduler`) for the 5.10 CFS
 scheduler.
 
+Status on 6.1/6.12: **not ported**. Both newer trees use EEVDF, while this
+patch is a CFS adaptation; a separate EEVDF BORE port (firelzrd has 6.12/6.1
+branches) is required before enabling `CONFIG_SCHED_BORE` there.
+
 BORE 7.0.1 delta: only the RCU-safe `count_children_upto2()` walk applies
 to this CFS backport and is included. The other two 7.0.1 fixes touch the
 EEVDF sleep-credit code, which the CFS backport does not carry. 7.0.2-7.0.6

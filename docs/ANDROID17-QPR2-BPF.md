@@ -4,6 +4,11 @@ How Vela-GKI boots Android 17 QPR2 (`android17-qpr2-release`, 26Q4,
 SDK 37.2) on a 5.10 kernel with the stock GKI KMI, and what the ROM
 building community does for the same problem.
 
+Status on 6.1/6.12: no result of this 5.10 work is needed there. Both kernels
+are already >= 5.15 and provide `bpf_get_netns_cookie()` for CGROUP_SOCKOPT and
+SOCK_OPS plus `BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE` natively, and their uname
+already satisfies `NetBpfLoad`. Patches `0040`-`0055` are 5.10-only.
+
 Status: patches `0040`–`0055` are in `patches/` and statically verified
 to apply to 5.10.276 in series order. Android 17 QPR2 BPF compatibility was
 tested and worked on device (2026-12-29). Verified KMI facts: no exported

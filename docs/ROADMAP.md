@@ -125,11 +125,11 @@ Paths in the 5.10 sections above are now under `patches/android12-5.10/` and
 
 ## 6.1 (`android14-6.1-lts`, 6.1.196, KMI generation 11)
 
-The 6.1 port starts minimal so the baseline build, STG KMI gate and device
-validation can land before feature backports. Validated locally against the
-pinned ACK commit (`f7576cf5aecb`) up to the Kleaf `kernel_aarch64_config`
-stage: base config + fragments apply cleanly and `check-config.sh` passes all
-28 assertions. Full build and device testing are pending CI.
+The 6.1 baseline was validated against the pinned ACK commit
+(`f7576cf5aecb`): config fragments and `check-config.sh` pass all 38
+assertions, and the baseline CI build passes full compilation, BTF and the STG
+KMI gate. The pre-reflex 5.10 parity backports are now in the series and
+await CI validation; no 6.1 device boot has been recorded yet.
 
 ### Included baseline
 
@@ -166,8 +166,17 @@ stage: base config + fragments apply cleanly and `check-config.sh` passes all
      android14-6.1 Kconfig/Makefile wiring, built in via `CONFIG_NTSYNC=y`)
    - `0050-adios-iosched-6.1.patch` (ADIOS 4.0.0-rc1 by Masahito Suzuki,
      opt-in per device; `MQ_IOSCHED_DEFAULT_ADIOS` stays off)
-   Local Kleaf `kernel_aarch64_config` validates all 43 config assertions with
-   these patches applied; full compile/KMI/device validation is still pending CI.
+   - `0060-clk-hashtable-global-lookups.patch` (clk global lookup hashtable;
+     applies cleanly to 6.1)
+   - `0062-lib-xz-bcj-arm64.patch` (XZ ARM64 BCJ decoder; rebased over 6.1
+     `xz_private.h`)
+   - `0064-arm64-mm-pgtables.patch` (arm64 page-table fixmap batching +
+     deferred DSB/ISB; combined 5.10 0080/0085 port)
+   - `0066-cpuset-v2-mode-cache.patch` (cpuset v2-mode cache; the remaining
+     `0190` fix, other 0190 parts are already present)
+   - `0068-lib-zstd-upgrade-v1.5.7.patch` (zstd 1.5.7 split-layout upgrade)
+   The baseline Kleaf `kernel_aarch64_config` validates all 38 config
+   assertions; current series CI and device validation are pending.
 
 ### Verified kABI inventory (6.1.196)
 
@@ -188,18 +197,17 @@ prefer `ANDROID_KABI_USE()`/`_ANDROID_KABI_REPLACE()`, document
 `GENKSYMS-USE:` in the `.msg`, and pass `check-kmi.py` against
 `android/abi_gki_aarch64.stg`.
 
-### Deferred 6.1 ports (in order of likely value)
+### Remaining 6.1 ports
 
-- BORE 7.0.0 (6.1 CFS adaptation) and Reflex CPUFreq governor (neither is in
-  WildKernels' 6.1 patch set; their Sultan fair/PELT, rcu_unbound and
-  kernfs_stackbuf 6.1 patches are available if wanted separately)
-- Container security fixes (check if already fixed in 6.1.196)
-- clk global lookup, zstd/LZO/XZ/arm64-pgtables/CMA backports (verify which
-  are already in 6.1.196 first)
+- BORE 7.0.0 (needs an EEVDF adaptation; the 5.10 patch is CFS-specific) and
+  Reflex CPUFreq governor.
+- Container security fixes 0190: overlayfs and nf_log parts are already in
+  the 6.1 tree; the cpuset v2-mode fix is ported as `0066`.
 
 Already present in stock 6.1 (no port needed): futex_waitv, MGLRU, POSIX MQ,
 binder dbitmap, FUSE-BPF code (left off), Android 17 QPR2 BPF helpers/bind
-flags (6.1 is >=5.15), and the existing `vm.max_map_count`/SYSVIPC ports.
+flags (6.1 is >=5.15), LZO safe compressor, CMA-skip reclaim, and the
+`vm.max_map_count`/SYSVIPC ports.
 
 ### 6.1 constraints
 
@@ -216,3 +224,33 @@ flags (6.1 is >=5.15), and the existing `vm.max_map_count`/SYSVIPC ports.
   prepends `-android14-11`. Manual/local builds omit only the branding.
 - Host `rsync` is a Kleaf hermetic-tools host dependency (GitHub runners and
   the CI apt step provide it; local setups need it installed).
+
+## 6.12 (`android16-6.12-lts`, 6.12.123, KMI generation 7)
+
+The 6.12 baseline is built with the `main-kernel-2025` Kleaf bzlmod workspace,
+NDK r27 sysroot, Rust 1.82.0.p2 and stock Clang `r536225` (Clang 19.0.1).
+Clang 19 is the compiler that produced the official 6.12 STG ABI; Clang 24
+changes `gendwarfksyms` DWARF sharing and fixing the script changes 103 STG
+CRCs, so 6.12 intentionally stays on stock Clang 19. `LTO=none` is required
+because 6.12's `RUST` Kconfig depends on `!LTO` when `DEBUG_INFO_BTF=y`.
+
+### Included baseline and parity backports
+
+1. **Toolchain / Rust** — Kleaf bzlmod, Rust 1.82.0.p2, bindgen 0.72.1
+   (`main-kernel-2026`), `CONFIG_RUST=y`, `CONFIG_RUST_INLINE_HELPERS=y`,
+   `CONFIG_ANDROID_BINDER_IPC_RUST=m`; `rust_binder.ko` builds, and
+   `CONFIG_IPC_NS=y` exports `init_ipc_ns`/`put_ipc_ns` for it (`0060`).
+2. **Vela parity patches** — single-slot SYSVIPC KABI (`0010`),
+   `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` (`0020`), BBRv3 + PLB (`0030`,
+   with `union tcp_cc_info` size pinned by `0035`), NTSync (`0040`), ADIOS
+   (`0050`), Droidspaces/config fragments.
+3. **Pre-reflex backports** — `0066-cpuset-v2-mode-cache.patch` and
+   `0068-lib-zstd-upgrade-v1.5.7.patch`. XZ ARM64 BCJ, arm64 pgtables,
+   clk hashtable, LZO safe compressor, CMA-skip reclaim, binder dbitmap,
+   `futex_waitv`, MGLRU and the overlayfs/nf_log container fixes are already
+   upstream in 6.12.
+4. **CI status** — baseline compile, config assertions, BTF and STG KMI
+   passed with stock Clang 19; the current pre-reflex series CI and any
+   on-device validation are pending.
+
+Remaining 6.12 gaps: BORE 7.0.0 (needs an EEVDF port) and Reflex CPUFreq.
