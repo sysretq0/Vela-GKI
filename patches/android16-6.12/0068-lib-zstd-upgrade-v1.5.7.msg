@@ -9,3 +9,13 @@ Replaces 6.12's zstd 1.5.2 split-layout sources with v1.5.7 and updates
 the kernel zstd API header/decompress_unzstd. 6.12 uses
 <linux/unaligned.h> instead of 5.10's <asm/unaligned.h> in
 lib/zstd/common/mem.h. No GKI KMI-listed symbol is modified.
+
+GENKSYMS-USE: v1.5.7 zstd_compress_module.c adds
+#include "compress/zstd_compress_internal.h" and new helper functions that
+use its struct types.  That header defines struct ZSTD_CCtx_s, making the
+zstd_cctx typedef complete to genksyms and changing the CRCs of five
+existing GKI-exported symbols (zstd_init_cctx, zstd_create_cctx_advanced,
+zstd_free_cctx, zstd_compress_cctx, zstd_compress_using_cdict).  Hide that
+include and the new ext_seq_prod helpers from __GENKSYMS__ so zstd_cctx
+remains an opaque pointer for existing symbols and their stock CRCs are
+kept; the real build still compiles and exports the new helpers.
