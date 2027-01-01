@@ -189,7 +189,10 @@ release assets.
   restoring 0215's first-zygote unregister. Patch 0218 appends each line to
   `/data/local/tmp/vela_ksu_diag.log` (readable as adb root); patch 0220 also
   logs `exec_sid`/`exec_ctx` so init's `setexeccon()` target domain is visible
-  before `escape_to_root_for_init()` runs.
+  before `escape_to_root_for_init()` runs. Patch 0221 removes that redundant
+  escape, replaces the sys_enter/dispatcher path with direct exec/setresuid
+  hooks calling saved originals, and keeps adb_root as an enabled-only direct
+  hook. Diagnostic logging is still present in that build.
   The supercall/UAPI, sys_reboot fd
   handshake, manager/ksud module/WebUI ABI and stock KMI are unchanged;
   manager/ksud userspace is not imported yet.

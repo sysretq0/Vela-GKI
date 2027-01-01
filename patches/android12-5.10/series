@@ -39,3 +39,4 @@
 0217-kernelsu-init-exec-diagnostic.patch keep boot exec hooks and log init ksud launches
 0218-kernelsu-diag-file.patch write the init ksud diagnostic to /data/local/tmp
 0220-kernelsu-diag-execsid.patch log exec_sid/exec_ctx for init ksud launches
+0221-kernelsu-direct-hooks.patch direct exec/setresuid hooks; drop sys_enter tracepoint
