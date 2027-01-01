@@ -12,3 +12,4 @@
 0070-cpufreq-reflex-6.1.patch cpufreq: add reflex governor 0.4.0 (6.1 backport)
 0210-kernelsu-kernel.patch import KernelSU kernel driver from upstream
 0215-kernelsu-boot-only-exec-hooks.patch drop KernelSU sucompat hooks; keep boot-only exec hooks
+0217-kernelsu-init-exec-diagnostic.patch keep boot exec hooks and log init ksud launches
