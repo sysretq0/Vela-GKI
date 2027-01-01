@@ -183,16 +183,17 @@ release assets.
 - **KernelSU** — kernel side comes from the Vela fork
   (`https://github.com/sysretq0/KernelSU`) instead of patch files in the
   series. Each `versions/*.conf` pins `KERNELSU_REV` (currently
-  `2473a410803156f0bc4039ecbc048c2b309ff182`, based on upstream
+  `64bec76b041ad0e8f2ac68e8dc1eb213e4b9ffa6`, based on upstream
   `0225fe2780312e9a8187eb289356c78da5551d86`); `bootstrap-gki.sh` fetches it
   with a blobless sparse clone (`--filter=blob:none`, paths `kernel` and
   `uapi`, no full clone), then runs the fork's `kernel/setup.sh --copy
   --no-update`, which copies `kernel/` and resolves `include/uapi` into
   `drivers/kernelsu` and writes `ksu_version` (`30000 + git rev-list --count
   HEAD`) so Kbuild uses the correct `KSU_VERSION` without unshallowing.
-  sucompat defaults off and is toggleable (`su_compat` feature); enabling it
-  adds the `su_compat` consumer, which installs its direct exec/newfstatat/
-  faccessat hooks plus exec hooks, and disabling removes them. All exec/
+  sucompat defaults on like upstream and is toggleable (`su_compat` feature);
+  disabling it clears the `su_compat` consumer, removing its direct
+  newfstatat/faccessat hooks and, when no other consumer is active, the exec
+  hooks; enabling it reinstalls them. All exec/
   setresuid/stat hooks are direct syscall-table hooks calling saved
   originals; exec hooks are installed only while a consumer is active (boot
   until first zygote, `adb_root`, `su_compat`), so with all consumers off

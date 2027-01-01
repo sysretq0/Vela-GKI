@@ -66,7 +66,7 @@ remaining matrix.
 - ADIOS I/O scheduler (opt-in), Reflex CPUFreq governor (opt-in)
 - KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
   per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
-  bootstrap with `KSU_VERSION` from the git commit count; sucompat is off,
+  bootstrap with `KSU_VERSION` from the git commit count; sucompat defaults on;
   direct exec/setresuid hooks keep exec hooks only while boot or adb_root
   needs them; manager/ksud UAPI unchanged, userspace not imported yet
 - Binder descriptor bitmap lookup, container security backports
@@ -95,7 +95,7 @@ remaining matrix.
   the upstream Linux 6.12.74 source with 6.1 scheduler/EM adaptations)
 - KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
   per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
-  bootstrap with `KSU_VERSION` from the git commit count; sucompat is off,
+  bootstrap with `KSU_VERSION` from the git commit count; sucompat defaults on;
   direct exec/setresuid hooks keep exec hooks only while boot or adb_root
   needs them; manager/ksud UAPI unchanged, userspace not imported yet
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
@@ -146,7 +146,7 @@ in 6.1; only its cpuset v2-mode fix was missing and is now included. See
   Energy Model table tracking)
 - KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
   per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
-  bootstrap with `KSU_VERSION` from the git commit count; sucompat is off,
+  bootstrap with `KSU_VERSION` from the git commit count; sucompat defaults on;
   direct exec/setresuid hooks keep exec hooks only while boot or adb_root
   needs them; manager/ksud UAPI unchanged, userspace not imported yet
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
