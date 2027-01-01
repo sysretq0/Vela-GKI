@@ -1,0 +1,48 @@
+diff --git a/drivers/kernelsu/selinux/selinux.c b/drivers/kernelsu/selinux/selinux.c
+index 596ca0f..bf4795d 100644
+--- a/drivers/kernelsu/selinux/selinux.c
++++ b/drivers/kernelsu/selinux/selinux.c
+@@ -141,22 +141,28 @@ void ksu_log_task_security(const char *tag)
+ #else
+     const struct cred_security_struct *tsec = selinux_cred(cred);
+ #endif
+-    struct lsm_context ctx;
+-    bool have_ctx = false;
+-    u32 sid = 0;
+-    char line[512];
++    struct lsm_context ctx, ectx;
++    bool have_ctx = false, have_ectx = false;
++    u32 sid = 0, esid = 0;
++    char line[768];
+     int len;
+ 
+     if (tsec) {
+         sid = tsec->sid;
+         have_ctx = __security_secid_to_secctx(sid, &ctx) == 0;
++        esid = tsec->exec_sid;
++        if (esid)
++            have_ectx = __security_secid_to_secctx(esid, &ectx) == 0;
+     }
+     len = snprintf(line, sizeof(line),
+-                   "ksu %s: pid=%d comm=%s uid=%u euid=%u sid=%u ctx=%.*s\n",
++                   "ksu %s: pid=%d comm=%s uid=%u euid=%u sid=%u ctx=%.*s exec_sid=%u exec_ctx=%.*s\n",
+                    tag, current->pid, current->comm,
+                    current_uid().val, current_euid().val, sid,
+                    have_ctx ? (int)ctx.len : 1,
+-                   have_ctx ? ctx.context : "?");
++                   have_ctx ? ctx.context : "?",
++                   esid,
++                   have_ectx ? (int)ectx.len : 1,
++                   have_ectx ? ectx.context : "?");
+     if (len > 0) {
+         if (len >= (int)sizeof(line))
+             len = sizeof(line) - 1;
+@@ -165,6 +171,8 @@ void ksu_log_task_security(const char *tag)
+     }
+     if (have_ctx)
+         __security_release_secctx(&ctx);
++    if (have_ectx)
++        __security_release_secctx(&ectx);
+ }
+ 
+ /*

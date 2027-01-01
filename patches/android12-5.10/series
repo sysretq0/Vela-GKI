@@ -38,3 +38,4 @@
 0215-kernelsu-boot-only-exec-hooks.patch drop KernelSU sucompat hooks; keep boot-only exec hooks
 0217-kernelsu-init-exec-diagnostic.patch keep boot exec hooks and log init ksud launches
 0218-kernelsu-diag-file.patch write the init ksud diagnostic to /data/local/tmp
+0220-kernelsu-diag-execsid.patch log exec_sid/exec_ctx for init ksud launches
