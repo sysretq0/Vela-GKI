@@ -51,5 +51,5 @@ CONFIG_NETLINK_DIAG=y
 # CONFIG_MEDIA_TUNER_XC2028 is not set
 # CONFIG_MEDIA_TUNER_XC4000 is not set
 # CONFIG_MEDIA_TUNER_XC5000 is not set
-# CONFIG_MEDIA_TUNER is not set
+# CONFIG_MEDIA_TUNER itself is hidden; leave it default, subdrivers above are disabled
 
