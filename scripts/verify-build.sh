@@ -48,12 +48,12 @@ case "$KREL" in
 esac
 if [ "${VELA_GKI_RELEASE:-0}" = "1" ]; then
   case "$KREL" in
-    *-Vela-GKI) ;;
+    *-Vela-GKI|*-Vela-GKI-4k) ;;
     *) echo "ERROR: release build lacks -Vela-GKI suffix: $KREL" >&2; exit 1 ;;
   esac
 else
   case "$KREL" in
-    *-Vela-GKI) echo "ERROR: non-release build has -Vela-GKI suffix: $KREL" >&2; exit 1 ;;
+    *-Vela-GKI*) echo "ERROR: non-release build has -Vela-GKI suffix: $KREL" >&2; exit 1 ;;
   esac
 fi
 cp -f "$KREL_FILE" "$DIST_DIR/kernel.release"

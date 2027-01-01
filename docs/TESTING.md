@@ -163,12 +163,15 @@ gendwarfksyms, which reads DWARF and ignores `__GENKSYMS__` guards (so layout
 hiding there must use `ANDROID_KABI_*`/STG mechanisms or leave the type
 opaque, as the 6.12 zstd patch does).
 
-Build caching: 5.10 legacy builds use ccache (restored/saved per commit and
-pruned to two newest entries). 6.1/6.12 Kleaf builds do not use ccache; CI
-passes `--disk_cache=$RUNNER_TEMP/bazel-disk-cache` (via `KLEAF_DISK_CACHE`)
-and restores/saves that Bazel disk cache per version, pruning to the newest
-entry. The job summary reports Bazel disk-cache size/file count for Kleaf
-instead of empty ccache stats.
+Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
+under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
+do not use ccache; CI passes `--disk_cache=$RUNNER_TEMP/bazel-disk-cache` (via
+`KLEAF_DISK_CACHE`) and restores/saves that Bazel disk cache per version,
+pruning to the newest entry. The job summary reports Bazel disk-cache
+size/file count for Kleaf instead of empty ccache stats. Toolchains are
+cached separately (`aosp-clang-*`, `gki-*-tools`); ccache is not a toolchain
+cache. Artifacts/releases are build outputs, not compile caches, so they
+cannot replace either mechanism.
 
 ## 6.1 (`android14-6.1`) boot checklist
 
@@ -195,8 +198,9 @@ DWARF sharing exposes legacy `gendwarfksyms` comma differences and fixing the
 script changes 103 STG CRCs; stock Clang 19 matches the STG ABI. Reflex
 `0070` is also in the series (opt-in per policy).
 
-- `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…` on manual/local
-  builds and `…-Vela-GKI` on tagged builds; confirm no `-maybe-dirty`.
+- `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…-4k` on
+  manual/local builds and `…-Vela-GKI-4k` on tagged builds (the stock 6.12 GKI
+  config sets `CONFIG_LOCALVERSION="-4k"`); confirm no `-maybe-dirty`.
 - Stock vendor modules load without `disagrees about version of symbol`
   errors; test `binder.impl=rust` and `lsmod | grep rust_binder` on a 6.12
   device.

@@ -206,9 +206,8 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
-          key: ccache-gki-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          key: ccache-gki-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
-            ccache-gki-${{ runner.os }}-${{ github.ref_name }}-
             ccache-gki-${{ runner.os }}-
 
       - name: Restore Kleaf Bazel disk cache
@@ -225,12 +224,13 @@ jobs:
         if: env.GKI_VERSION == 'android12-5.10'
         run: |
           mkdir -p ~/.cache/ccache
-          ccache --set-config=max_size=2.0G
+          ccache --set-config=max_size=1.0G
           ccache --set-config=compression=true
           ccache --set-config=base_dir="$GITHUB_WORKSPACE"
           ccache --set-config=compiler_check="%compiler% --version"
           ccache --set-config=sloppiness=time_macros,include_file_mtime,file_macro
           ccache -z
+          ccache -c
 
       - name: Restore pahole cache
         id: pahole-cache
@@ -389,11 +389,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PREFIX="kleaf-bazel-disk-${{ env.GKI_VERSION }}-${{ runner.os }}-"
-          IDS=$(gh api "repos/${{ github.repository }}/actions/caches?per_page=100&key=${PREFIX}&sort=last_accessed_at&direction=desc" \
-            --jq '.actions_caches[1:][].id' 2>/dev/null || true)
+          IDS=$(gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --paginate \
+            --jq ".actions_caches[] | select(.key | startswith(\"${PREFIX}\")) | \"\(.last_accessed_at) \(.id)\"" 2>/dev/null \
+            | sort -r | awk 'NR>1 {print $2}' || true)
           for id in $IDS; do
             echo "Pruning Kleaf disk-cache id=$id"
-            gh api -X DELETE "repos/${{ github.repository }}/actions/cache/$id" 2>/dev/null || true
+            gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" 2>/dev/null || true
           done
 
       - name: Save ccache
@@ -401,16 +402,17 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
-          key: ccache-gki-${{ runner.os }}-${{ github.ref_name }}-${{ github.sha }}
+          key: ccache-gki-${{ runner.os }}-${{ github.sha }}
 
-      - name: Prune stale ccache entries (keep 2 newest per branch)
+      - name: Prune stale ccache entries (keep newest)
         if: ${{ (success() || failure()) && steps.compile-kernel.outcome == 'success' && env.GKI_VERSION == 'android12-5.10' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          PREFIX="ccache-gki-${{ runner.os }}-${{ github.ref_name }}-"
-          IDS=$(gh api "repos/${{ github.repository }}/actions/caches?per_page=100&key=${PREFIX}&sort=last_accessed_at&direction=desc" \
-            --jq '.actions_caches[2:][].id' 2>/dev/null || true)
+          PREFIX="ccache-gki-${{ runner.os }}-"
+          IDS=$(gh api "repos/${{ github.repository }}/actions/caches?per_page=100" --paginate \
+            --jq ".actions_caches[] | select(.key | startswith(\"${PREFIX}\")) | \"\(.last_accessed_at) \(.id)\"" 2>/dev/null \
+            | sort -r | awk 'NR>1 {print $2}' || true)
           for id in $IDS; do
             echo "Pruning cache id=$id"
             gh api -X DELETE "repos/${{ github.repository }}/actions/caches/$id" 2>/dev/null || true

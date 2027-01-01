@@ -166,8 +166,9 @@ mismatches.
   its adjust_perf path and RCU Energy Model table tracking. Default remains
   schedutil.
 - **Same release shape and installer** — padded shallow-clone count in
-  `uname -r` (`6.12.123-android16-7-000NN-g<hash>`, `-Vela-GKI` on tagged
-  releases) and a slot-aware AnyKernel3 zip (`anykernel/android16-6.12.sh`).
+  `uname -r` (`6.12.123-android16-7-000NN-g<hash>`, with stock GKI's `-4k`
+  localversion; `-Vela-GKI-4k` on tagged releases) and a slot-aware
+  AnyKernel3 zip (`anykernel/android16-6.12.sh`).
 
 ## Install
 
