@@ -160,9 +160,9 @@ to confirm all probes pass.
   `11feacb870`): same reason - zram/zsmalloc are not in gki_defconfig.
 - **sched/cass** (10 commits), **le9uo** (3 commits): out-of-tree projects,
   not upstream-reviewed backports; the user-visible policy/behaviour changes do
-  not belong in a generic GKI kernel. KernelSU is imported separately as the
-  upstream kernel driver in patch 0210 (initial kernel side; manager userspace
-  not included).
+  not belong in a generic GKI kernel. KernelSU is imported separately from the
+  Vela fork (`sysretq0/KernelSU`) by bootstrap (`kernel/setup.sh`; manager
+  userspace not included).
   (Reflex CPUFreq is adopted separately as patch `0200`; see `docs/ROADMAP.md`.)
 - **LZ4 core update**: CloudFox's branch has no LZ4 core update; 5.10.276
   already has the upstream LZ4 fixes through 2022 (including

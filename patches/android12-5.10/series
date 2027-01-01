@@ -34,6 +34,3 @@
 0180-binder-dbitmap.patch binder: use bitmap for faster descriptor lookup
 0190-container-security-fixes.patch fs, net: backport container-relevant security fixes
 0200-cpufreq-reflex.patch cpufreq: add Reflex v0.4.0 governor (5.10 backport)
-0210-kernelsu-kernel.patch import KernelSU kernel driver from upstream
-0215-kernelsu-boot-only-exec-hooks.patch drop KernelSU sucompat hooks; keep boot-only exec hooks
-0221-kernelsu-direct-hooks.patch direct exec/setresuid hooks, exec consumer bitmask; drop sys_enter tracepoint

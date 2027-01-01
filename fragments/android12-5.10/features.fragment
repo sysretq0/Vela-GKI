@@ -38,5 +38,5 @@ CONFIG_MQ_IOSCHED_ADIOS=y
 # Reflex CPUFreq governor (patch 0200): built in; DT selects "reflex" on S666LN
 CONFIG_CPU_FREQ_GOV_REFLEX=y
 
-# KernelSU kernel side (upstream kernel/ imported as drivers/kernelsu)
+# KernelSU kernel side (sysretq0/KernelSU fork installed as drivers/kernelsu)
 CONFIG_KSU=y

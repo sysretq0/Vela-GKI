@@ -64,11 +64,11 @@ remaining matrix.
 - Droidspaces-ready configuration (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off
   because they break GKI kABI), configurable `vm.max_map_count`
 - ADIOS I/O scheduler (opt-in), Reflex CPUFreq governor (opt-in)
-- KernelSU kernel side imported from upstream tiann/KernelSU (built in via
-  `CONFIG_KSU=y`; Vela fork drops sucompat exec/faccessat/newfstatat hooks;
-  patches 0215/0221 install direct exec/setresuid hooks with a saved original,
-  keep exec hooks only while boot or adb_root needs them; manager/ksud UAPI
-  unchanged; manager/ksud userspace not imported yet)
+- KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
+  per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
+  bootstrap with `KSU_VERSION` from the git commit count; sucompat is off,
+  direct exec/setresuid hooks keep exec hooks only while boot or adb_root
+  needs them; manager/ksud UAPI unchanged, userspace not imported yet
 - Binder descriptor bitmap lookup, container security backports
 - Zstd 1.5.7, LZO safe compressor, XZ ARM64 BCJ decoder, arm64 page-table
   batching, clk global lookup, FUSE-BPF (disabled by default)
@@ -93,11 +93,11 @@ remaining matrix.
   6.1; FUSE-BPF stays off by default
 - Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; ported from
   the upstream Linux 6.12.74 source with 6.1 scheduler/EM adaptations)
-- KernelSU kernel side imported from upstream tiann/KernelSU (built in via
-  `CONFIG_KSU=y`; Vela fork drops sucompat exec/faccessat/newfstatat hooks;
-  patches 0215/0221 install direct exec/setresuid hooks with a saved original,
-  keep exec hooks only while boot or adb_root needs them; manager/ksud UAPI
-  unchanged; manager/ksud userspace not imported yet)
+- KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
+  per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
+  bootstrap with `KSU_VERSION` from the git commit count; sucompat is off,
+  direct exec/setresuid hooks keep exec hooks only while boot or adb_root
+  needs them; manager/ksud UAPI unchanged, userspace not imported yet
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -144,11 +144,11 @@ in 6.1; only its cpuset v2-mode fix was missing and is now included. See
 - Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; ported from
   upstream Linux 6.12.74 source, retaining the adjust_perf path and RCU
   Energy Model table tracking)
-- KernelSU kernel side imported from upstream tiann/KernelSU (built in via
-  `CONFIG_KSU=y`; Vela fork drops sucompat exec/faccessat/newfstatat hooks;
-  patches 0215/0221 install direct exec/setresuid hooks with a saved original,
-  keep exec hooks only while boot or adb_root needs them; manager/ksud UAPI
-  unchanged; manager/ksud userspace not imported yet)
+- KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
+  per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
+  bootstrap with `KSU_VERSION` from the git commit count; sucompat is off,
+  direct exec/setresuid hooks keep exec hooks only while boot or adb_root
+  needs them; manager/ksud UAPI unchanged, userspace not imported yet
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
   `gki/aarch64/abi.stg`
 

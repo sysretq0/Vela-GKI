@@ -158,6 +158,41 @@ apply_repo_patch() { # repo_dir patch msg
   commit_repo "$repo" "$(sed -n '1p' "$msg")" "$msg"
 }
 
+prepare_kernelsu() {
+  local repo="${KERNELSU_REPO:-https://github.com/sysretq0/KernelSU.git}"
+  local rev="${KERNELSU_REV:-}"
+  local dir="$WORK_ROOT/KernelSU"
+  if [ -z "$rev" ]; then
+    echo "FATAL: KERNELSU_REV is not set for $GKI_VERSION" >&2
+    exit 1
+  fi
+  if [ ! -d "$dir/.git" ]; then
+    echo "== clone KernelSU ($repo, blobless sparse)"
+    git clone -q --filter=blob:none --no-checkout --sparse "$repo" "$dir"
+    git -C "$dir" sparse-checkout set kernel uapi
+  fi
+  if ! git -C "$dir" cat-file -e "${rev}^{commit}" 2>/dev/null; then
+    echo "== fetch KernelSU $rev"
+    git -C "$dir" fetch -q --filter=blob:none origin "$rev"
+  fi
+  git -C "$dir" checkout -q --detach "$rev"
+  (
+    cd "$WORK_ROOT"
+    sh "$dir/kernel/setup.sh" --copy --no-update "$rev"
+  )
+  git -C common add -A
+  if git -C common diff --cached --quiet; then
+    echo "== KernelSU already integrated"
+  else
+    commit_repo common "kernelsu: import sysretq0/KernelSU@${rev:0:12}" ""
+  fi
+  if [ -n "$(git -C common status --porcelain --untracked-files=no)" ]; then
+    echo "FATAL: common working tree is dirty after KernelSU setup" >&2
+    git -C common status --short >&2
+    exit 1
+  fi
+}
+
 provision_clang() {
   if [ ! -x "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/bin/clang" ]; then
     echo "== fetch clang-$CLANG_VERSION (pruned)"
@@ -242,6 +277,7 @@ if [ "$BUILD_BACKEND" = "legacy" ]; then
         platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8 "$TOOLS_BRANCH"
 
   apply_common_series
+  prepare_kernelsu
   provision_clang
 
   # Expose it at the path build.config expects (relative, so build.sh's
@@ -362,6 +398,7 @@ else
 fi
 
 apply_common_series
+prepare_kernelsu
 
 # kernel/build local patch (NDK r26 paths).
 ws_patch_dir="$PATCH_DIR/workspace/kernel-build"

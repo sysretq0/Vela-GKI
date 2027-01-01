@@ -65,7 +65,7 @@ CONFIG_MAX_MAP_COUNT_DEFAULT=1048576
 # Reflex CPUFreq governor (patch 0070), built in, opt-in per policy
 CONFIG_CPU_FREQ_GOV_REFLEX=y
 
-# KernelSU kernel side (patch 0210)
+# KernelSU kernel side (sysretq0/KernelSU fork)
 CONFIG_KSU=y
 
 # NetHunter built-ins safe for the stock 6.12 GKI module split

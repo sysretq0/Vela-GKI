@@ -180,20 +180,22 @@ release assets.
   is adapted from [nullptr-t-oss/Dragonw1nd-Kernels](https://github.com/nullptr-t-oss/Dragonw1nd-Kernels)
   by nullptr_t.
 
-- **KernelSU** — kernel side imported from upstream tiann/KernelSU commit
-  `0225fe2780312e9a8187eb289356c78da5551d86` as `drivers/kernelsu` (patch
-  0210) and built in via `CONFIG_KSU=y`; the Vela fork lives at
-  `sysretq0/KernelSU` (`kernel/` tree). Patch 0215 defaults sucompat off,
-  rejects enabling it (`-EOPNOTSUPP`), and stops registering its
-  `newfstatat`/`faccessat` hooks. Patch 0221 replaces the sys_enter/dispatcher
-  path with direct exec/setresuid hooks calling saved originals: exec hooks
-  are installed only while a consumer is active (boot until the first zygote
-  exec, and adb_root while the feature is enabled) via a consumer bitmask, and
-  adb_root stays a direct enabled-only exec hook. `escape_to_root_for_init()`
-  was dropped since init's own `exec u:r:ksu:s0 root --` already sets the ksu
-  domain. The supercall/UAPI, sys_reboot fd handshake, manager/ksud
-  module/WebUI ABI and stock KMI are unchanged; manager/ksud userspace is not
-  imported yet.
+- **KernelSU** — kernel side comes from the Vela fork
+  (`https://github.com/sysretq0/KernelSU`) instead of patch files in the
+  series. Each `versions/*.conf` pins `KERNELSU_REV` (currently
+  `04d3680cd17f6570e0b3141cffb527f0081d7fae`, based on upstream
+  `0225fe2780312e9a8187eb289356c78da5551d86`); `bootstrap-gki.sh` fetches it
+  with a blobless sparse clone (`--filter=blob:none`, paths `kernel` and
+  `uapi`, no full clone), then runs the fork's `kernel/setup.sh --copy
+  --no-update`, which copies `kernel/` and resolves `include/uapi` into
+  `drivers/kernelsu` and writes `ksu_version` (`30000 + git rev-list --count
+  HEAD`) so Kbuild uses the correct `KSU_VERSION` without unshallowing.
+  sucompat keeps its feature ID but defaults off and rejects enabling with
+  `-EOPNOTSUPP`; exec/setresuid hooks are direct syscall-table hooks calling
+  saved originals, with exec hooks installed only while boot or adb_root
+  needs them (consumer bitmask) and `adb_root` toggling its consumer. The
+  supercall/UAPI, sys_reboot fd handshake, manager/ksud module/WebUI ABI and
+  stock KMI are unchanged; manager/ksud userspace is not imported yet.
 
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds

@@ -25,6 +25,7 @@ for v in "${versions[@]}"; do
       [ -f "$FRAGMENT_DIR/$f" ] || { echo "missing fragment: $FRAGMENT_DIR/$f" >&2; exit 1; }
     done
     [ -f "$PATCH_DIR/series" ] || { echo "missing series for $v" >&2; exit 1; }
+    [ -n "${KERNELSU_REV:-}" ] || { echo "missing KERNELSU_REV for $v" >&2; exit 1; }
     [ -f "scripts/config-assertions/$v.txt" ] || {
       echo "missing config assertions: scripts/config-assertions/$v.txt" >&2; exit 1; }
     [ -f "anykernel/$v.sh" ] || {

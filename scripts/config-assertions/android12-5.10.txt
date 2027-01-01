@@ -50,7 +50,7 @@ CONFIG_MQ_IOSCHED_ADIOS=y
 # Reflex CPUFreq governor (patch 0200), built in but not the default governor
 CONFIG_CPU_FREQ_GOV_REFLEX=y
 
-# KernelSU kernel side (patch 0210)
+# KernelSU kernel side (sysretq0/KernelSU fork)
 CONFIG_KSU=y
 
 # NetHunter in-tree built-in support (no external Wi-Fi drivers)
