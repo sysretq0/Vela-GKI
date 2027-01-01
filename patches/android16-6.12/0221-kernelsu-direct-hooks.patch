@@ -1,5 +1,4 @@
 diff --git a/drivers/kernelsu/feature/adb_root.c b/drivers/kernelsu/feature/adb_root.c
-index 5945bd1..5cbbfce 100644
 --- a/drivers/kernelsu/feature/adb_root.c
 +++ b/drivers/kernelsu/feature/adb_root.c
 @@ -16,6 +16,7 @@
@@ -10,64 +9,42 @@ index 5945bd1..5cbbfce 100644
  
  DEFINE_STATIC_KEY_FALSE(ksu_adb_root);
  
-@@ -201,14 +202,21 @@ static int kernel_adb_root_feature_get(u64 *value)
-     return 0;
- }
- 
-+bool ksu_adb_root_is_enabled(void)
-+{
-+    return static_key_enabled(&ksu_adb_root);
-+}
-+
- static int kernel_adb_root_feature_set(u64 value)
- {
-     bool enable = value != 0;
-+
-     if (enable) {
-         static_key_enable(&ksu_adb_root.key);
+@@ -209,6 +210,7 @@
      } else {
          static_key_disable(&ksu_adb_root.key);
      }
-+    ksu_sync_exec_hooks();
++    ksu_exec_consumer_set(KSU_EXEC_CONSUMER_ADB_ROOT, enable);
      pr_info("adb_root: set to %d\n", enable);
      return 0;
  }
-diff --git a/drivers/kernelsu/feature/adb_root.h b/drivers/kernelsu/feature/adb_root.h
-index 154a466..76ef087 100644
---- a/drivers/kernelsu/feature/adb_root.h
-+++ b/drivers/kernelsu/feature/adb_root.h
-@@ -1,7 +1,9 @@
- #ifndef __KSU_H_ADB_ROOT
- #define __KSU_H_ADB_ROOT
-+#include <linux/types.h>
- #include <asm/ptrace.h>
- 
-+bool ksu_adb_root_is_enabled(void);
- long ksu_adb_root_handle_execve(struct pt_regs *regs);
- long ksu_adb_root_handle_execveat(struct pt_regs *regs);
- 
 diff --git a/drivers/kernelsu/hook/syscall_event_bridge.c b/drivers/kernelsu/hook/syscall_event_bridge.c
-index d935e26..fd4f3aa 100644
 --- a/drivers/kernelsu/hook/syscall_event_bridge.c
 +++ b/drivers/kernelsu/hook/syscall_event_bridge.c
-@@ -7,6 +7,7 @@
+@@ -5,8 +5,10 @@
+ #include "selinux/selinux.h"
+ #include <asm/syscall.h>
  #include <linux/fcntl.h>
++#include <linux/mutex.h>
  #include <linux/ptrace.h>
  #include <linux/static_key.h>
 +#include <linux/workqueue.h>
  
  #include "arch.h"
  #include "klog.h" // IWYU pragma: keep
-@@ -40,7 +41,7 @@ static int ksu_handle_init_mark_tracker(const char __user **filename_user)
+@@ -38,10 +40,8 @@
+         return 0;
+ 
      path[sizeof(path) - 1] = '\0';
-     if (unlikely(strcmp(path, KSUD_PATH) == 0)) {
-         ksu_log_task_security("ksud_init_child");
+-    if (unlikely(strcmp(path, KSUD_PATH) == 0)) {
 -        escape_to_root_for_init();
-+        /* init's exec u:r:ksu:s0 root -- already sets exec_sid=ksu */
-     } else if (likely(strstr(path, "/app_process") == NULL && strstr(path, "/adbd") == NULL &&
-                       strstr(path, "/stub_zygote") == NULL)) {
+-    } else if (likely(strstr(path, "/app_process") == NULL && strstr(path, "/adbd") == NULL &&
+-                      strstr(path, "/stub_zygote") == NULL)) {
++    if (likely(strcmp(path, KSUD_PATH) != 0 && strstr(path, "/app_process") == NULL &&
++               strstr(path, "/adbd") == NULL && strstr(path, "/stub_zygote") == NULL)) {
          ksu_unmark_current();
-@@ -67,15 +68,38 @@ long __nocfi ksu_hook_faccessat(int orig_nr, const struct pt_regs *regs)
+     }
+ 
+@@ -66,14 +66,31 @@
  
  DEFINE_STATIC_KEY_TRUE(ksud_execve_key);
  
@@ -76,7 +53,8 @@ index d935e26..fd4f3aa 100644
 +static syscall_fn_t orig_setresuid_fn;
 +static bool exec_hooks_installed;
 +static bool setresuid_hook_installed;
-+static bool ksu_boot_exec_done;
++static unsigned int exec_consumers;
++static DEFINE_MUTEX(exec_hooks_lock);
 +
 +static void ksu_exec_cleanup_workfn(struct work_struct *work)
 +{
@@ -85,32 +63,25 @@ index d935e26..fd4f3aa 100644
 +}
 +static DECLARE_WORK(ksu_exec_cleanup_work, ksu_exec_cleanup_workfn);
 +
-+void ksu_sync_exec_hooks(void)
-+{
-+    if (!ksu_boot_exec_done)
-+        return;
-+    if (ksu_adb_root_is_enabled())
-+        ksu_install_exec_hooks();
-+    else
-+        ksu_uninstall_exec_hooks();
-+}
-+
  void ksu_stop_ksud_execve_hook()
  {
      static_branch_disable(&ksud_execve_key);
--    /* Diagnostic build: keep exec hooks until init's ksud launches are
--     * verified with UID/context logs; removal is a follow-up patch.
--     */
-+    ksu_boot_exec_done = true;
-+    schedule_work(&ksu_exec_cleanup_work);
- }
- 
+-    ksu_unregister_syscall_hook(__NR_execve);
+-    ksu_unregister_syscall_hook(__NR_execveat);
+-}
+-
 -static long __nocfi ksu_hook_execve_common(int orig_nr, const struct pt_regs *regs, bool execveat)
++    mutex_lock(&exec_hooks_lock);
++    exec_consumers &= ~(unsigned int)KSU_EXEC_CONSUMER_BOOT;
++    mutex_unlock(&exec_hooks_lock);
++    schedule_work(&ksu_exec_cleanup_work);
++}
++
 +static long __nocfi ksu_hook_execve_common(syscall_fn_t orig_fn, const struct pt_regs *regs, bool execveat)
  {
      const char __user **filename_user =
          execveat ? (const char __user **)&PT_REGS_PARM2(regs) : (const char __user **)&PT_REGS_SYSCALL_PARM1(regs);
-@@ -99,7 +123,7 @@ static long __nocfi ksu_hook_execve_common(int orig_nr, const struct pt_regs *re
+@@ -97,7 +114,7 @@
       * path for preinit to swap.
       */
      if (unlikely(current->pid == 1) && (!execveat || !(PT_REGS_PARM5(regs) & AT_EMPTY_PATH)) &&
@@ -119,7 +90,7 @@ index d935e26..fd4f3aa 100644
          return ret;
  
      if (current_euid().val == 0)
-@@ -114,29 +138,124 @@ static long __nocfi ksu_hook_execve_common(int orig_nr, const struct pt_regs *re
+@@ -112,29 +129,146 @@
          }
      }
  
@@ -131,44 +102,15 @@ index d935e26..fd4f3aa 100644
      return ret;
  }
  
- long __nocfi ksu_hook_execve(int orig_nr, const struct pt_regs *regs)
- {
--    return ksu_hook_execve_common(orig_nr, regs, false);
-+    syscall_fn_t orig = ksu_syscall_table ? READ_ONCE(ksu_syscall_table[orig_nr]) : NULL;
-+
-+    return ksu_hook_execve_common(orig, regs, false);
- }
- 
- long __nocfi ksu_hook_execveat(int orig_nr, const struct pt_regs *regs)
- {
--    return ksu_hook_execve_common(orig_nr, regs, true);
-+    syscall_fn_t orig = ksu_syscall_table ? READ_ONCE(ksu_syscall_table[orig_nr]) : NULL;
-+
-+    return ksu_hook_execve_common(orig, regs, true);
- }
- 
- long __nocfi ksu_hook_setresuid(int orig_nr, const struct pt_regs *regs)
- {
-     uid_t old_uid = current_uid().val;
--    long ret = ksu_syscall_table[orig_nr](regs);
-+    syscall_fn_t orig = ksu_syscall_table ? READ_ONCE(ksu_syscall_table[orig_nr]) : NULL;
-+    long ret;
- 
-+    if (!orig)
-+        return -ENOSYS;
-+    ret = orig(regs);
-     if (ret < 0)
-         return ret;
- 
-     ksu_handle_setresuid(old_uid, current_uid().val);
-     return ret;
- }
-+
 +static bool ksu_direct_exec_needed(void)
 +{
-+    if (!ksu_boot_exec_done)
++    unsigned int consumers = READ_ONCE(exec_consumers);
++
++    if (consumers & KSU_EXEC_CONSUMER_BOOT)
 +        return current->pid == 1 || is_init(current_cred()) || is_zygote(current_cred());
-+    return ksu_adb_root_is_enabled() && is_init(current_cred());
++    if (consumers & KSU_EXEC_CONSUMER_ADB_ROOT)
++        return is_init(current_cred());
++    return false;
 +}
 +
 +static long __nocfi ksu_execve_direct(const struct pt_regs *regs)
@@ -193,6 +135,80 @@ index d935e26..fd4f3aa 100644
 +    return ksu_hook_execve_common(orig, regs, true);
 +}
 +
++static void ksu_apply_exec_hooks_locked(void)
++{
++    bool wanted = exec_consumers != 0;
++
++    if (wanted == exec_hooks_installed)
++        return;
++
++    if (wanted) {
++        if (!ksu_syscall_table)
++            return;
++        ksu_syscall_table_hook(__NR_execve, (syscall_fn_t)ksu_execve_direct, &orig_execve_fn);
++        ksu_syscall_table_hook(__NR_execveat, (syscall_fn_t)ksu_execveat_direct, &orig_execveat_fn);
++        exec_hooks_installed = true;
++        pr_info("hook_manager: direct exec hooks installed\n");
++    } else {
++        ksu_syscall_table_unhook(__NR_execve);
++        ksu_syscall_table_unhook(__NR_execveat);
++        exec_hooks_installed = false;
++        pr_info("hook_manager: direct exec hooks removed\n");
++    }
++}
++
++void ksu_sync_exec_hooks(void)
++{
++    mutex_lock(&exec_hooks_lock);
++    ksu_apply_exec_hooks_locked();
++    mutex_unlock(&exec_hooks_lock);
++}
++
++void ksu_exec_consumer_set(enum ksu_exec_consumer consumer, bool enable)
++{
++    mutex_lock(&exec_hooks_lock);
++    if (enable)
++        exec_consumers |= (unsigned int)consumer;
++    else
++        exec_consumers &= ~(unsigned int)consumer;
++    ksu_apply_exec_hooks_locked();
++    mutex_unlock(&exec_hooks_lock);
++}
++
+ long __nocfi ksu_hook_execve(int orig_nr, const struct pt_regs *regs)
+ {
+-    return ksu_hook_execve_common(orig_nr, regs, false);
++    syscall_fn_t orig = ksu_syscall_table ? READ_ONCE(ksu_syscall_table[orig_nr]) : NULL;
++
++    return ksu_hook_execve_common(orig, regs, false);
+ }
+ 
+ long __nocfi ksu_hook_execveat(int orig_nr, const struct pt_regs *regs)
+ {
+-    return ksu_hook_execve_common(orig_nr, regs, true);
++    syscall_fn_t orig = ksu_syscall_table ? READ_ONCE(ksu_syscall_table[orig_nr]) : NULL;
++
++    return ksu_hook_execve_common(orig, regs, true);
+ }
+ 
+ long __nocfi ksu_hook_setresuid(int orig_nr, const struct pt_regs *regs)
+ {
+     uid_t old_uid = current_uid().val;
+-    long ret = ksu_syscall_table[orig_nr](regs);
+-
++    syscall_fn_t orig = ksu_syscall_table ? READ_ONCE(ksu_syscall_table[orig_nr]) : NULL;
++    long ret;
++
++    if (!orig)
++        return -ENOSYS;
++    ret = orig(regs);
+     if (ret < 0)
+         return ret;
+ 
+     ksu_handle_setresuid(old_uid, current_uid().val);
+     return ret;
+ }
++
 +static long __nocfi ksu_setresuid_direct(const struct pt_regs *regs)
 +{
 +    uid_t old_uid = current_uid().val;
@@ -205,28 +221,6 @@ index d935e26..fd4f3aa 100644
 +    if (ret >= 0 && ksu_task_marked(current))
 +        ksu_handle_setresuid(old_uid, current_uid().val);
 +    return ret;
-+}
-+
-+void ksu_install_exec_hooks(void)
-+{
-+    if (exec_hooks_installed || !ksu_syscall_table)
-+        return;
-+
-+    ksu_syscall_table_hook(__NR_execve, (syscall_fn_t)ksu_execve_direct, &orig_execve_fn);
-+    ksu_syscall_table_hook(__NR_execveat, (syscall_fn_t)ksu_execveat_direct, &orig_execveat_fn);
-+    exec_hooks_installed = true;
-+    pr_info("hook_manager: direct exec hooks installed\n");
-+}
-+
-+void ksu_uninstall_exec_hooks(void)
-+{
-+    if (!exec_hooks_installed)
-+        return;
-+
-+    ksu_syscall_table_unhook(__NR_execve);
-+    ksu_syscall_table_unhook(__NR_execveat);
-+    exec_hooks_installed = false;
-+    pr_info("hook_manager: direct exec hooks removed\n");
 +}
 +
 +void ksu_install_setresuid_hook(void)
@@ -249,22 +243,38 @@ index d935e26..fd4f3aa 100644
 +    pr_info("hook_manager: direct setresuid hook removed\n");
 +}
 diff --git a/drivers/kernelsu/hook/syscall_event_bridge.h b/drivers/kernelsu/hook/syscall_event_bridge.h
-index e97bbe9..b62213a 100644
 --- a/drivers/kernelsu/hook/syscall_event_bridge.h
 +++ b/drivers/kernelsu/hook/syscall_event_bridge.h
-@@ -11,4 +11,10 @@ long ksu_hook_setresuid(int orig_nr, const struct pt_regs *regs);
+@@ -2,6 +2,7 @@
+ #define __KSU_H_SYSCALL_EVENT_BRIDGE
+ 
+ #include <asm/ptrace.h>
++#include <linux/types.h>
+ 
+ long ksu_hook_newfstatat(int orig_nr, const struct pt_regs *regs);
+ long ksu_hook_faccessat(int orig_nr, const struct pt_regs *regs);
+@@ -11,4 +12,20 @@
  
  void ksu_stop_ksud_execve_hook(void);
  
-+void ksu_install_exec_hooks(void);
-+void ksu_uninstall_exec_hooks(void);
++/*
++ * Exec hooks are installed on the syscall table only while a consumer needs
++ * them. Boot needs them until the first zygote starts; adb_root needs them
++ * only while the feature is enabled.
++ */
++enum ksu_exec_consumer {
++    KSU_EXEC_CONSUMER_BOOT = 1 << 0,
++    KSU_EXEC_CONSUMER_ADB_ROOT = 1 << 1,
++};
++
++void ksu_exec_consumer_set(enum ksu_exec_consumer consumer, bool enable);
 +void ksu_sync_exec_hooks(void);
++
 +void ksu_install_setresuid_hook(void);
 +void ksu_uninstall_setresuid_hook(void);
 +
  #endif // __KSU_H_SYSCALL_EVENT_BRIDGE
 diff --git a/drivers/kernelsu/hook/syscall_hook_manager.c b/drivers/kernelsu/hook/syscall_hook_manager.c
-index 4572d73..f7a7733 100644
 --- a/drivers/kernelsu/hook/syscall_hook_manager.c
 +++ b/drivers/kernelsu/hook/syscall_hook_manager.c
 @@ -1,17 +1,6 @@
@@ -523,12 +533,12 @@ index 4572d73..f7a7733 100644
 -#endif
 +    ksu_mark_running_process();
 +    if (!ksu_late_loaded)
-+        ksu_install_exec_hooks();
++        ksu_exec_consumer_set(KSU_EXEC_CONSUMER_BOOT, true);
 +    ksu_install_setresuid_hook();
  
      ksu_setuid_hook_init();
      ksu_sucompat_init();
-@@ -259,20 +26,9 @@ void __init ksu_syscall_hook_manager_init(void)
+@@ -259,20 +26,10 @@
  void __exit ksu_syscall_hook_manager_exit(void)
  {
      pr_info("hook_manager: ksu_hook_manager_exit called\n");
@@ -541,21 +551,21 @@ index 4572d73..f7a7733 100644
 -        pr_info("hook_manager: sys_enter tracepoint unregistered\n");
 -    }
 -#endif
--
+ 
 -    ksu_unregister_syscall_hook(__NR_setresuid);
 -    ksu_unregister_syscall_hook(__NR_execve);
 -    ksu_unregister_syscall_hook(__NR_execveat);
- 
-+    ksu_uninstall_exec_hooks();
+-
++    ksu_exec_consumer_set(KSU_EXEC_CONSUMER_BOOT, false);
++    ksu_exec_consumer_set(KSU_EXEC_CONSUMER_ADB_ROOT, false);
 +    ksu_uninstall_setresuid_hook();
      ksu_syscall_hook_exit();
  
      ksu_sucompat_exit();
 diff --git a/drivers/kernelsu/preinit/preinit.c b/drivers/kernelsu/preinit/preinit.c
-index 5bf94f1..3171921 100644
 --- a/drivers/kernelsu/preinit/preinit.c
 +++ b/drivers/kernelsu/preinit/preinit.c
-@@ -97,7 +97,7 @@ static bool is_selinux_setup(const char __user *const __user *argv_user)
+@@ -97,7 +97,7 @@
  }
  
  bool ksu_preinit_handle_execve(const char __user **filename_user, const char __user *const __user *argv_user,
@@ -564,7 +574,7 @@ index 5bf94f1..3171921 100644
  {
      const char __user *orig_filename;
      char path[sizeof(INIT_PATH) + 1];
-@@ -109,7 +109,7 @@ bool ksu_preinit_handle_execve(const char __user **filename_user, const char __u
+@@ -109,7 +109,7 @@
      if (likely(!READ_ONCE(ksu_preinit_file)))
          return false;
  
@@ -573,7 +583,7 @@ index 5bf94f1..3171921 100644
          return false;
  
      memset(path, 0, sizeof(path));
-@@ -152,12 +152,12 @@ bool ksu_preinit_handle_execve(const char __user **filename_user, const char __u
+@@ -152,12 +152,12 @@
      }
  
      pr_info("preinit: exec runner via %s\n", fd_path);
@@ -589,7 +599,6 @@ index 5bf94f1..3171921 100644
      return true;
  }
 diff --git a/drivers/kernelsu/preinit/preinit.h b/drivers/kernelsu/preinit/preinit.h
-index 34eb056..efb6e4f 100644
 --- a/drivers/kernelsu/preinit/preinit.h
 +++ b/drivers/kernelsu/preinit/preinit.h
 @@ -3,6 +3,7 @@
@@ -600,7 +609,7 @@ index 34eb056..efb6e4f 100644
  
  #ifndef KSU_NO_PREINIT
  void ksu_preinit_init(void);
-@@ -11,7 +12,7 @@ void ksu_preinit_exit(void);
+@@ -11,7 +12,7 @@
  // Swap the runner in for PID 1's "/system/bin/init selinux_setup" execve.
  // Returns true when it issued the syscall itself; the result is in *ret.
  bool ksu_preinit_handle_execve(const char __user **filename_user, const char __user *const __user *argv_user,
@@ -609,7 +618,7 @@ index 34eb056..efb6e4f 100644
  
  // Drop the staged runner if selinux_setup was never seen.
  void ksu_preinit_release(void);
-@@ -26,7 +27,7 @@ static inline void ksu_preinit_exit(void)
+@@ -26,7 +27,7 @@
  {
  }
  static inline bool ksu_preinit_handle_execve(const char __user **filename_user,

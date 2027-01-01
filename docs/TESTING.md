@@ -182,20 +182,18 @@ release assets.
 
 - **KernelSU** — kernel side imported from upstream tiann/KernelSU commit
   `0225fe2780312e9a8187eb289356c78da5551d86` as `drivers/kernelsu` (patch
-  0210) and built in via `CONFIG_KSU=y`. Patch 0215 disables sucompat and
-  removes its `newfstatat`/`faccessat` hooks; patch 0217 temporarily keeps
-  exec hooks through boot and logs init-child `/data/adb/ksud` UID/SID/context
-  to verify whether init's own `exec u:r:ksu:s0 root --` is sufficient before
-  restoring 0215's first-zygote unregister. Patch 0218 appends each line to
-  `/data/local/tmp/vela_ksu_diag.log` (readable as adb root); patch 0220 also
-  logs `exec_sid`/`exec_ctx` so init's `setexeccon()` target domain is visible
-  before `escape_to_root_for_init()` runs. Patch 0221 removes that redundant
-  escape, replaces the sys_enter/dispatcher path with direct exec/setresuid
-  hooks calling saved originals, and keeps adb_root as an enabled-only direct
-  hook. Diagnostic logging is still present in that build.
-  The supercall/UAPI, sys_reboot fd
-  handshake, manager/ksud module/WebUI ABI and stock KMI are unchanged;
-  manager/ksud userspace is not imported yet.
+  0210) and built in via `CONFIG_KSU=y`; the Vela fork lives at
+  `sysretq0/KernelSU` (`kernel/` tree). Patch 0215 defaults sucompat off,
+  rejects enabling it (`-EOPNOTSUPP`), and stops registering its
+  `newfstatat`/`faccessat` hooks. Patch 0221 replaces the sys_enter/dispatcher
+  path with direct exec/setresuid hooks calling saved originals: exec hooks
+  are installed only while a consumer is active (boot until the first zygote
+  exec, and adb_root while the feature is enabled) via a consumer bitmask, and
+  adb_root stays a direct enabled-only exec hook. `escape_to_root_for_init()`
+  was dropped since init's own `exec u:r:ksu:s0 root --` already sets the ksu
+  domain. The supercall/UAPI, sys_reboot fd handshake, manager/ksud
+  module/WebUI ABI and stock KMI are unchanged; manager/ksud userspace is not
+  imported yet.
 
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
