@@ -10,3 +10,4 @@
 0066-cpuset-v2-mode-cache.patch cgroup/cpuset: cache CGRP_ROOT_CPUSET_V2_MODE in cpuset_v2_mode
 0068-lib-zstd-upgrade-v1.5.7.patch lib: zstd: upgrade to upstream v1.5.7 (split layout) (6.1 backport)
 0070-cpufreq-reflex-6.1.patch cpufreq: add reflex governor 0.4.0 (6.1 backport)
+0210-kernelsu-kernel.patch import KernelSU kernel driver from upstream

@@ -26,6 +26,9 @@ CONFIG_MQ_IOSCHED_ADIOS=y
 # Reflex CPUFreq governor (patch 0070), built in, opt-in per policy
 CONFIG_CPU_FREQ_GOV_REFLEX=y
 
+# KernelSU kernel side (patch 0210)
+CONFIG_KSU=y
+
 # Stock 6.1 features kept explicit
 CONFIG_LRU_GEN=y
 CONFIG_LRU_GEN_ENABLED=y

@@ -180,6 +180,12 @@ release assets.
   is adapted from [nullptr-t-oss/Dragonw1nd-Kernels](https://github.com/nullptr-t-oss/Dragonw1nd-Kernels)
   by nullptr_t.
 
+- **KernelSU** — kernel side imported from upstream tiann/KernelSU commit
+  `0225fe2780312e9a8187eb289356c78da5551d86` as `drivers/kernelsu` (patch
+  0210) and built in via `CONFIG_KSU=y`. Manager/ksud userspace is not
+  imported yet; the driver uses the upstream `__arm64_sys_reboot` kprobe +
+  anon-inode fd/supercall protocol and adds no exported symbols.
+
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
 do not use ccache; CI passes `--disk_cache=$RUNNER_TEMP/bazel-disk-cache` (via

@@ -64,6 +64,8 @@ remaining matrix.
 - Droidspaces-ready configuration (`CFS_BANDWIDTH`/`CGROUP_PIDS` left off
   because they break GKI kABI), configurable `vm.max_map_count`
 - ADIOS I/O scheduler (opt-in), Reflex CPUFreq governor (opt-in)
+- KernelSU kernel side imported from upstream tiann/KernelSU (built in via
+  `CONFIG_KSU=y`; manager/ksud userspace not imported yet)
 - Binder descriptor bitmap lookup, container security backports
 - Zstd 1.5.7, LZO safe compressor, XZ ARM64 BCJ decoder, arm64 page-table
   batching, clk global lookup, FUSE-BPF (disabled by default)
@@ -88,6 +90,8 @@ remaining matrix.
   6.1; FUSE-BPF stays off by default
 - Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; ported from
   the upstream Linux 6.12.74 source with 6.1 scheduler/EM adaptations)
+- KernelSU kernel side imported from upstream tiann/KernelSU (built in via
+  `CONFIG_KSU=y`; manager/ksud userspace not imported yet)
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -134,6 +138,8 @@ in 6.1; only its cpuset v2-mode fix was missing and is now included. See
 - Reflex CPUFreq governor 0.4.0 (opt-in per policy, built in; ported from
   upstream Linux 6.12.74 source, retaining the adjust_perf path and RCU
   Energy Model table tracking)
+- KernelSU kernel side imported from upstream tiann/KernelSU (built in via
+  `CONFIG_KSU=y`; manager/ksud userspace not imported yet)
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
   `gki/aarch64/abi.stg`
 
@@ -267,6 +273,10 @@ inventory), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
   [WildKernels GKI template](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
 - FUSE-BPF 5.10 backport and BTF build fixes from
   [WildKernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
+- [tiann/KernelSU](https://github.com/tiann/KernelSU) — KernelSU kernel
+  driver imported from commit `0225fe2780312e9a8187eb289356c78da5551d86`
+  (GPL-2.0, by weishu and contributors); `drivers/kernelsu` is upstream's
+  `kernel/` with its `uapi/` directory materialized under `include/uapi`
 - [firelzrd/bore-scheduler](https://github.com/firelzrd/bore-scheduler) — BORE 7.0.0 by Masahito Suzuki;
   android12-5.10 CFS adaptation based on the 5.10 backport in
   [riza220201/itel-rs4-kernel](https://github.com/riza220201/itel-rs4-kernel)
