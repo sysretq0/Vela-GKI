@@ -163,6 +163,19 @@ gendwarfksyms, which reads DWARF and ignores `__GENKSYMS__` guards (so layout
 hiding there must use `ANDROID_KABI_*`/STG mechanisms or leave the type
 opaque, as the 6.12 zstd patch does).
 
+Artifacts: CI uploads `out/<version>/dist` as `Vela-GKI-<version>-dist` and a
+separate `Vela-GKI-<version>-debug` artifact with the built `.config`, symbol
+maps, module metadata and any `.vmlinux.cmd`/`.vmlinux.o.cmd`/`vmlinux.lds`/
+`compile_commands.json` files the backend emits. The debug artifact is for
+ramoops/dmesg symbol work and is not part of the release assets.
+
+- **NetHunter** — on 5.10 the in-tree NetHunter drivers (USB serial, Airspy/
+  HackRF SDR, Bluetooth HCI USB, CAN) are built in via
+  `fragments/android12-5.10/nethunter.fragment`. On 6.1/6.12 only built-ins
+  that do not change the stock GKI `=m` module split are enabled (SDR +
+  `NETLINK_DIAG`); BT/CAN/USB_SERIAL stay in `system_dlkm` and external Wi-Fi
+  drivers are not shipped by the boot-only zip.
+
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
 do not use ccache; CI passes `--disk_cache=$RUNNER_TEMP/bazel-disk-cache` (via

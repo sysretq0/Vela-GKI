@@ -67,6 +67,9 @@ remaining matrix.
 - Binder descriptor bitmap lookup, container security backports
 - Zstd 1.5.7, LZO safe compressor, XZ ARM64 BCJ decoder, arm64 page-table
   batching, clk global lookup, FUSE-BPF (disabled by default)
+- NetHunter in-tree built-in support: USB serial (CH341/FTDI/PL2303),
+  Airspy/HackRF SDR, Bluetooth HCI USB, CAN bus; external Wi-Fi drivers not
+  included
 - Flashable AnyKernel3 zip (slot-aware, keeps boot ramdisk)
 
 ### 6.1 baseline (`android14-6.1`)
@@ -91,6 +94,9 @@ remaining matrix.
   stay free)
 - Configurable `vm.max_map_count` (1M default), stock KMI checked against the
   STG definition (`android/abi_gki_aarch64.stg`)
+- NetHunter built-ins that do not disturb the stock GKI module split
+  (Airspy/HackRF SDR, NETLINK_DIAG); BT/CAN/USB_SERIAL stay stock
+  `system_dlkm` modules and external Wi-Fi drivers are not included
 - Shallow-clone release shape matches 5.10 (`6.1.196-android14-11-000NN-g<hash>`
   produced from the padded commit count instead of `git describe`); tagged
   release builds append `-Vela-GKI`, manual/local builds omit it
@@ -117,6 +123,9 @@ in 6.1; only its cpuset v2-mode fix was missing and is now included. See
   NTSync (`/dev/ntsync`), ADIOS 4.0.0-rc1 opt-in, single-slot SYSVIPC KABI,
   `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` (1M default), Droidspaces and
   netfilter/ipset/CAKE/WireGuard config fragments; FUSE-BPF stays off
+- NetHunter built-ins that do not disturb the stock GKI module split
+  (Airspy/HackRF SDR, NETLINK_DIAG); BT/CAN/USB_SERIAL stay stock
+  `system_dlkm` modules and external Wi-Fi drivers are not included
 - Pre-reflex 5.10 parity backports: zstd 1.5.7 split-layout upgrade and the
   cpuset v2-mode cache fix. XZ ARM64 BCJ, arm64 page-table batching, clk
   global-lookup hashtable, LZO safe compressor, CMA-skip reclaim, binder

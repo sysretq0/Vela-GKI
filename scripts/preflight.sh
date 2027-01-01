@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 for f in bootstrap-gki.sh \
          scripts/gki-common.sh scripts/build-gki.sh scripts/verify-build.sh \
          scripts/check-config.sh scripts/check-patches.sh \
+         scripts/stage-debug-kit.sh \
          scripts/check-patch-hygiene.py scripts/check-kmi.py \
          scripts/clang-kleaf.BUILD.bazel; do
   [ -f "$f" ] || { echo "missing required file: $f" >&2; exit 1; }
@@ -41,6 +42,7 @@ bash -n scripts/build-gki.sh
 bash -n scripts/verify-build.sh
 bash -n scripts/check-config.sh
 bash -n scripts/check-patches.sh
+bash -n scripts/stage-debug-kit.sh
 bash -n scripts/preflight.sh
 bash -n scripts/setup-google-clang.sh
 python3 -m py_compile scripts/check-kmi.py scripts/check-patch-hygiene.py

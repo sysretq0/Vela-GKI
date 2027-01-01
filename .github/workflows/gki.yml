@@ -425,6 +425,14 @@ jobs:
           path: out/${{ env.GKI_VERSION }}/dist
           if-no-files-found: error
 
+      - name: Upload debug kit
+        uses: actions/upload-artifact@v6
+        with:
+          name: Vela-GKI-${{ env.GKI_VERSION }}-debug
+          path: out/${{ env.GKI_VERSION }}/debug
+          include-hidden-files: true
+          if-no-files-found: warn
+
       - name: Package AnyKernel3
         if: ${{ !inputs.fuse_bpf }}
         run: |

@@ -1,0 +1,13 @@
+# NetHunter built-ins that do not disturb the stock 6.1 GKI module split.
+# BT, CAN and USB_SERIAL are =m in stock gki_defconfig and their modules live
+# in system_dlkm; Vela's boot-only AnyKernel3 cannot replace those modules,
+# so those drivers are intentionally not switched to built-in here.
+# External Wi-Fi modules are also out of scope for the boot-only zip.
+
+# Software Defined Radio (Airspy / HackRF)
+CONFIG_MEDIA_SDR_SUPPORT=y
+CONFIG_USB_AIRSPY=y
+CONFIG_USB_HACKRF=y
+
+# Network diagnostics helper (stock unset)
+CONFIG_NETLINK_DIAG=y

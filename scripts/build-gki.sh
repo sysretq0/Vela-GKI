@@ -47,6 +47,8 @@ if [ "$BUILD_BACKEND" = "legacy" ]; then
   SKIP_CP_KERNEL_HDR=1 \
   build/build.sh -j"$JOBS" "${build_args[@]}" "$@"
   echo "artifacts: $DIST_DIR"
+  GKI_VERSION="$GKI_VERSION" GKI_WORK_DIR="$WORK_ROOT" \
+    bash "$ROOT/scripts/stage-debug-kit.sh"
   exit 0
 fi
 
@@ -189,3 +191,5 @@ done
 [ -s "$DIST/vmlinux" ] || { echo "FATAL: $DIST/vmlinux missing after build" >&2; exit 1; }
 echo "artifacts: $DIST"
 ls -lh "$DIST" | sed 's/^/  /'
+GKI_VERSION="$GKI_VERSION" GKI_WORK_DIR="$WORK_ROOT" \
+  bash "$ROOT/scripts/stage-debug-kit.sh"
