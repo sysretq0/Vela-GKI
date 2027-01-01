@@ -14,11 +14,10 @@ Three ACK bases are supported from one repo and one shallow-clone bootstrap:
 | `android16-6.12` | `android16-6.12-lts` | 6.12.123 | Kleaf bzlmod (`MODULE.bazel`) | r536225 (19.0.1) | r27 sysroot | gen 7 | `gki/aarch64/abi.stg` | `out/android16-6.12/dist` |
 
 `android14-6.1` is the Android 14 baseline: its bootstrap, Kleaf workspace,
-fragment merge, config assertions, full compile and STG KMI check have passed
-CI. Its pre-reflex 5.10 parity backports (clk hashtable, XZ ARM64 BCJ, arm64
-pgtables batching, cpuset v2-mode fix and zstd 1.5.7) are in the patch series;
-the latest series is pending CI validation and no 6.1 device boot has been
-recorded yet.
+fragment merge, config assertions, full compile and STG KMI check pass CI. Its
+pre-reflex 5.10 parity backports (clk hashtable, XZ ARM64 BCJ, arm64 pgtables
+batching, cpuset v2-mode fix and zstd 1.5.7) are in the patch series; no 6.1
+device boot has been recorded yet.
 
 `android16-6.12` is the Rust-enabled baseline: Kleaf bzlmod workspace,
 stock Clang r536225 (Clang 19.0.1, the compiler that produced the Android 6.12
@@ -30,22 +29,24 @@ with this stock Clang 19 toolchain. Clang 24 was evaluated and rejected for
 6.12: fixing `gendwarfksyms` to canonical comma output changes 103 STG CRCs
 because the stock ABI encodes Clang 19's legacy comma omissions. The pre-reflex
 backports (zstd 1.5.7 and cpuset v2-mode fix; XZ/pgtables/clk/LZO/CMA/dbitmap
-are already upstream) are in the series; latest series CI and device boot are
-pending.
+are already upstream) are in the series; CI build/KMI checks pass and no 6.12
+device boot has been recorded yet.
 
 ## Device status (5.10)
 
-The latest 5.10 build (2026-12-29) including the filesystem backports,
-BORE 7.0.0, `futex_waitv`, POSIX message queues, single-slot SYSVIPC and the
-Droidspaces configuration boots successfully to the home screen on device.
-Device-tested results: BBRv3 worked great, Droidspaces worked, Android 17 QPR2
-BPF compatibility worked, MGLRU worked well, and the clk global lookup made
-boot noticeably faster. BORE 7.0.0 tested poorly (higher heat) and is now
-compiled in but disabled by default. Reflex 0.4.0 was tested on device by the
-maintainer. The post-v2.2.0 patch/CI cleanup commits are statically checked
-only; their build/device retest is pending. The 6.1 and 6.12 kernels have CI
-builds but have not been booted on device. See `docs/TESTING.md` for the
-remaining matrix.
+The last device-tested 5.10 build (2026-12-29) including the filesystem
+backports, BORE 7.0.0, `futex_waitv`, POSIX message queues, single-slot
+SYSVIPC and the Droidspaces configuration booted successfully to the home
+screen on device. Device-tested results: BBRv3 worked great, Droidspaces
+worked, Android 17 QPR2 BPF compatibility worked, MGLRU worked well, and the
+clk global lookup made boot noticeably faster. BORE 7.0.0 tested poorly
+(higher heat) and is now compiled in but disabled by default. Reflex 0.4.0 was
+tested on device by the maintainer. The current `v2.7.0-rc1` candidate adds the
+KernelSU kernel side (sucompat runtime toggle, default on) and NetHunter
+built-ins; those additions and the post-v2.2.0 patch/CI cleanup commits are
+CI/static checked only and await a device retest. The 6.1 and 6.12 kernels
+have CI builds but have not been booted on device. See `docs/TESTING.md` for
+the remaining matrix.
 
 ## Features
 
@@ -66,9 +67,13 @@ remaining matrix.
 - ADIOS I/O scheduler (opt-in), Reflex CPUFreq governor (opt-in)
 - KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
   per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
-  bootstrap with `KSU_VERSION` from the git commit count; sucompat defaults on;
-  direct exec/setresuid hooks keep exec hooks only while boot or adb_root
-  needs them; manager/ksud UAPI unchanged, userspace not imported yet
+  bootstrap with `KSU_VERSION` from the git commit count; works with the
+  upstream KernelSU manager/ksud (userspace not bundled); sucompat defaults on
+  and is toggleable at runtime; direct syscall-table hooks call saved
+  originals, and exec hooks stay installed only while a consumer is active
+  (boot until first zygote, adb_root, su_compat); turning sucompat off removes
+  its stat hooks and, when no other consumer needs them, the exec hooks;
+  turning it back on reinstalls them without a reboot
 - Binder descriptor bitmap lookup, container security backports
 - Zstd 1.5.7, LZO safe compressor, XZ ARM64 BCJ decoder, arm64 page-table
   batching, clk global lookup, FUSE-BPF (disabled by default)
@@ -95,9 +100,13 @@ remaining matrix.
   the upstream Linux 6.12.74 source with 6.1 scheduler/EM adaptations)
 - KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
   per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
-  bootstrap with `KSU_VERSION` from the git commit count; sucompat defaults on;
-  direct exec/setresuid hooks keep exec hooks only while boot or adb_root
-  needs them; manager/ksud UAPI unchanged, userspace not imported yet
+  bootstrap with `KSU_VERSION` from the git commit count; works with the
+  upstream KernelSU manager/ksud (userspace not bundled); sucompat defaults on
+  and is toggleable at runtime; direct syscall-table hooks call saved
+  originals, and exec hooks stay installed only while a consumer is active
+  (boot until first zygote, adb_root, su_compat); turning sucompat off removes
+  its stat hooks and, when no other consumer needs them, the exec hooks;
+  turning it back on reinstalls them without a reboot
 - Droidspaces support: SYSVIPC/IPC_NS/PID_NS/USER_NS/DEVTMPFS/macvlan/tmpfs
   ACL+xattr; `CONFIG_SYSVIPC` stays KABI-safe via one task_struct reserve slot
   (slot 6, `patches/android14-6.1/0010-sysvipc-single-slot.patch`; slots 7-8
@@ -146,9 +155,13 @@ in 6.1; only its cpuset v2-mode fix was missing and is now included. See
   Energy Model table tracking)
 - KernelSU kernel side from the Vela fork (`sysretq0/KernelSU`, commit pinned
   per version in `versions/*.conf`), installed by its `kernel/setup.sh` during
-  bootstrap with `KSU_VERSION` from the git commit count; sucompat defaults on;
-  direct exec/setresuid hooks keep exec hooks only while boot or adb_root
-  needs them; manager/ksud UAPI unchanged, userspace not imported yet
+  bootstrap with `KSU_VERSION` from the git commit count; works with the
+  upstream KernelSU manager/ksud (userspace not bundled); sucompat defaults on
+  and is toggleable at runtime; direct syscall-table hooks call saved
+  originals, and exec hooks stay installed only while a consumer is active
+  (boot until first zygote, adb_root, su_compat); turning sucompat off removes
+  its stat hooks and, when no other consumer needs them, the exec hooks;
+  turning it back on reinstalls them without a reboot
 - AnyKernel3 script: `anykernel/android16-6.12.sh`; ABI check against
   `gki/aarch64/abi.stg`
 
@@ -283,9 +296,12 @@ inventory), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
 - FUSE-BPF 5.10 backport and BTF build fixes from
   [WildKernels](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
 - [tiann/KernelSU](https://github.com/tiann/KernelSU) — KernelSU kernel
-  driver imported from commit `0225fe2780312e9a8187eb289356c78da5551d86`
-  (GPL-2.0, by weishu and contributors); `drivers/kernelsu` is upstream's
-  `kernel/` with its `uapi/` directory materialized under `include/uapi`
+  driver upstream base `0225fe2780312e9a8187eb289356c78da5551d86`
+  (GPL-2.0, by weishu and contributors); the Vela fork (`sysretq0/KernelSU`,
+  pinned at `a5340024cb4d027e9f317328357f0b8ea0c11998` in `versions/*.conf`)
+  adds direct syscall hooks, the sucompat runtime toggle and the bootstrap
+  `setup.sh --copy` integration; `drivers/kernelsu` is upstream's `kernel/`
+  with `uapi/` materialized under `include/uapi`
 - [firelzrd/bore-scheduler](https://github.com/firelzrd/bore-scheduler) — BORE 7.0.0 by Masahito Suzuki;
   android12-5.10 CFS adaptation based on the 5.10 backport in
   [riza220201/itel-rs4-kernel](https://github.com/riza220201/itel-rs4-kernel)

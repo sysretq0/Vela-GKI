@@ -127,9 +127,10 @@ Paths in the 5.10 sections above are now under `patches/android12-5.10/` and
 
 The 6.1 baseline was validated against the pinned ACK commit
 (`f7576cf5aecb`): config fragments and `check-config.sh` pass all 39
-assertions, and the baseline CI build passes full compilation, BTF and the STG
-KMI gate. The pre-reflex 5.10 parity backports and Reflex are now in the
-series and await CI validation; no 6.1 device boot has been recorded yet.
+assertions, and the CI build passes compilation, config assertions, BTF and the
+STG KMI gate. The pre-reflex 5.10 parity backports, Reflex, the NetHunter
+built-ins and the pinned KernelSU kernel side are now in the tree; no 6.1
+device boot has been recorded yet.
 
 ### Included baseline
 
@@ -149,7 +150,7 @@ series and await CI validation; no 6.1 device boot has been recorded yet.
    `CONFIG_IPC_NS=y` depends on it.
 3. **Configurable `vm.max_map_count`** — `0020-max-map-count-default.patch`,
    6.1 context port of the 5.10 patch; fragment sets 1048576.
-4. **Fragments** — `fragments/android14-6.1/{droidspaces,net,features}.fragment`:
+4. **Fragments** — `fragments/android14-6.1/{droidspaces,net,nethunter,features}.fragment`:
    Droidspaces config (`SYSVIPC`, `IPC_NS`, `PID_NS`, `USER_NS`, `DEVTMPFS`,
    `MACVLAN`, `TMPFS_XATTR`, `TMPFS_POSIX_ACL`, netfilter/ipset helpers),
    BBRv3 + CAKE + WireGuard, BTF/BPF tracing, `BPF_UNPRIV_DEFAULT_OFF`,
@@ -179,8 +180,16 @@ series and await CI validation; no 6.1 device boot has been recorded yet.
    - `0070-cpufreq-reflex-6.1.patch` (Reflex CPUFreq governor 0.4.0, opt-in;
      ported from upstream Linux 6.12.74 source with 6.1 scheduler/EM
      adaptations)
-   The baseline Kleaf `kernel_aarch64_config` validates all 39 config
-   assertions; current series CI and device validation are pending.
+6. **KernelSU / NetHunter** — the kernel side is imported from the Vela fork
+   (`sysretq0/KernelSU`, pinned via `KERNELSU_REV` in
+   `versions/android14-6.1.conf`) by `bootstrap-gki.sh`; manager/ksud
+   userspace is not bundled. NetHunter built-ins are SDR
+   (`USB_AIRSPY`/`USB_HACKRF`) and `NETLINK_DIAG` only; BT/CAN/USB_SERIAL
+   stay stock `=m` `system_dlkm` modules and external Wi-Fi drivers are not
+   included.
+
+The Kleaf `kernel_aarch64_config` validates all 39 config assertions; current
+series CI passes and device validation is pending.
 
 ### Verified kABI inventory (6.1.196)
 
@@ -246,7 +255,10 @@ because 6.12's `RUST` Kconfig depends on `!LTO` when `DEBUG_INFO_BTF=y`.
 2. **Vela parity patches** — single-slot SYSVIPC KABI (`0010`),
    `CONFIG_MAX_MAP_COUNT_DEFAULT=1048576` (`0020`), BBRv3 + PLB (`0030`,
    with `union tcp_cc_info` size pinned by `0035`), NTSync (`0040`), ADIOS
-   (`0050`), Droidspaces/config fragments.
+   (`0050`), Droidspaces/config fragments. The KernelSU kernel side is
+   imported from the Vela fork (`sysretq0/KernelSU`, pin in
+   `versions/android16-6.12.conf`) and NetHunter adds SDR + `NETLINK_DIAG`
+   built-ins only; BT/CAN/USB_SERIAL stay stock `=m` modules.
 3. **Pre-reflex backports and Reflex** — `0066-cpuset-v2-mode-cache.patch`,
    `0068-lib-zstd-upgrade-v1.5.7.patch` and `0070-cpufreq-reflex-6.12.patch`
    (Reflex governor 0.4.0, opt-in; ported from upstream Linux 6.12.74 source,
@@ -254,9 +266,8 @@ because 6.12's `RUST` Kconfig depends on `!LTO` when `DEBUG_INFO_BTF=y`.
    arm64 pgtables, clk hashtable, LZO safe compressor, CMA-skip reclaim,
    binder dbitmap, `futex_waitv`, MGLRU and the overlayfs/nf_log container
    fixes are already upstream in 6.12.
-4. **CI status** — baseline compile, config assertions, BTF and STG KMI
-   passed with stock Clang 19; the current pre-reflex series CI and any
-   on-device validation are pending.
+4. **CI status** — compile, config assertions, BTF and STG KMI pass with
+   stock Clang 19; any on-device validation is pending.
 
 Remaining 6.12 gaps: BORE 7.0.0 (needs an EEVDF port). Reflex CPUFreq is
 included as `0070-cpufreq-reflex-6.12.patch`.

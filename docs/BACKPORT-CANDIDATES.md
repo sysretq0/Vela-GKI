@@ -1,6 +1,6 @@
 # Compression and mm backport candidates (CloudFox-Kernel survey)
 
-> Status: 5.10 series through 0200 (Reflex CPUFreq) plus the Droidspaces config set; latest 5.10 build booted and device-tested 2026-12-29 (BORE default off after heat regression). Pre-reflex features missing from 6.1/6.12 have been propagated where applicable (see "6.1/6.12 propagation" below). Backport sources
+> Status: 5.10 series through 0200 (Reflex CPUFreq) plus the Droidspaces config set and NetHunter/KernelSU integration; latest 5.10 on-device validation was 2026-12-29 (BORE default off after heat regression). Pre-reflex features missing from 6.1/6.12 have been propagated where applicable (see "6.1/6.12 propagation" below); the KernelSU kernel side (`sysretq0/KernelSU` fork, pinned in `versions/*.conf`) and NetHunter built-ins are included on all three series. Backport sources
 > are our own CloudFox-Kernel
 > (https://github.com/CloudFox-INC/CloudFox-Kernel) branch
 > `android12-5.10-cloudfox` (73 commits ahead of its
@@ -161,8 +161,8 @@ to confirm all probes pass.
 - **sched/cass** (10 commits), **le9uo** (3 commits): out-of-tree projects,
   not upstream-reviewed backports; the user-visible policy/behaviour changes do
   not belong in a generic GKI kernel. KernelSU is imported separately from the
-  Vela fork (`sysretq0/KernelSU`) by bootstrap (`kernel/setup.sh`; manager
-  userspace not included).
+  Vela fork (`sysretq0/KernelSU`) by bootstrap on all three series
+  (`kernel/setup.sh --copy --no-update`; manager userspace not bundled).
   (Reflex CPUFreq is adopted separately as patch `0200`; see `docs/ROADMAP.md`.)
 - **LZ4 core update**: CloudFox's branch has no LZ4 core update; 5.10.276
   already has the upstream LZ4 fixes through 2022 (including

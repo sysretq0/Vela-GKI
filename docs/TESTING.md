@@ -2,16 +2,17 @@
 
 Run before shipping a kernel build.
 
-**Current device status:** `v2.2.0` booted successfully on device with the
-filesystem backports (0062/0110-0125), BORE (0130), `futex_waitv` (0140/0142),
-`POSIX_MQUEUE` (0145), single-slot SYSVIPC (0150), the Droidspaces config,
-max_map_count (0160), ADIOS (0170), binder bitmap (0180) and container
-security fixes (0190). Reflex 0.4.0 (0200) was subsequently tested on device
-by the maintainer. The post-v2.2.0 patch/CI cleanup commits (f960572, 80f5515)
-are static/preflight-verified only; their CI build/device retest is pending.
-The 6.1 and 6.12 trees have CI builds (6.12 with stock Clang 19) but no
-on-device boot test yet; the latest pre-reflex parity batch and Reflex
-governor are pending CI.
+**Current release candidate:** `v2.7.0-rc1` builds all three series
+(`android12-5.10`, `android14-6.1`, `android16-6.12`) with the KernelSU kernel
+side (pinned `a5340024cb4d027e9f317328357f0b8ea0c11998`; sucompat default on
+and toggleable at runtime) and the NetHunter built-ins. The 5.10 device
+validation below is from `v2.2.0` and the 2026-12-29 build (filesystem
+backports, BORE, `futex_waitv`, `POSIX_MQUEUE`, single-slot SYSVIPC, the
+Droidspaces config, max_map_count, ADIOS, binder bitmap, container security
+fixes and Reflex 0.4.0). The post-v2.2.0 patch/CI cleanup commits, KernelSU and
+NetHunter changes are static/CI-verified only and await a device retest. The
+6.1 and 6.12 trees pass CI builds/KMI checks (6.12 with stock Clang 19) but
+have no on-device boot test yet.
 
 ### Device validation results (reported on device, 2026-12-29)
 
@@ -28,6 +29,8 @@ governor are pending CI.
 | Reflex CPUFreq governor 0.4.0 | PASS | Tested on device by the maintainer |
 | Filesystem soak, futex_waitv, POSIX MQ/SYSVIPC standalone, NTSync | PENDING | Checks below not yet recorded |
 | Post-v2.2.0 patch/CI cleanup (`f960572`, `80f5515`) | PENDING | Static apply/preflight only; CI build/device retest not recorded |
+| KernelSU kernel side + sucompat runtime toggle | PENDING | CI build only; verify manager/ksud handshake and toggle without reboot |
+| NetHunter built-ins (5.10; SDR+NETLINK_DIAG on 6.1/6.12) | PENDING | CI build only; verify drivers/config on device |
 
 The checks below remain the feature-level validation matrix for the pending
 areas.
@@ -142,6 +145,22 @@ areas.
   compare burst latency, heat and battery, then test suspend/resume cycles
   and a reboot loop for SODs/regressions; `dmesg` must have no warnings/Oops.
 
+- KernelSU (all series): with the upstream KernelSU manager installed, confirm
+  the module/WebUI handshake works and the kernel side reports the expected
+  `KSU_VERSION` (`30000 +` the fork commit count written by `setup.sh`).
+  With sucompat on (default), `/system/bin/su` resolves and `su -c id` works.
+  Toggle the `su_compat` feature off in the manager: its newfstatat/faccessat
+  hooks are removed immediately and, once the boot consumer has ended (first
+  zygote) and `adb_root` is off, `dmesg` logs `direct exec hooks removed`;
+  normal app launches/modules keep working without exec-hook checks. Toggle
+  it back on and confirm `direct exec hooks installed` and `su` works again
+  with no reboot.
+- NetHunter: on 5.10 `zcat /proc/config.gz | grep -E 'CONFIG_(USB_SERIAL_CH341|USB_SERIAL_FTDI_SIO|USB_SERIAL_PL2303|USB_AIRSPY|USB_HACKRF|BT_HCIBTUSB|CAN)='`
+  shows `=y`; attach/test an adapter or SDR and check `dmesg` has no
+  probe/module errors. On 6.1/6.12 confirm `USB_AIRSPY`, `USB_HACKRF` and
+  `NETLINK_DIAG` are `=y` while BT/CAN/USB_SERIAL stay stock `=m` modules in
+  `system_dlkm` (external Wi-Fi drivers are not included).
+
 Note: `patches/<version>/` are statically checked to apply to the pinned ACK
 commit in series order in a scratch tree.
 `scripts/preflight.sh` also runs `scripts/check-patch-hygiene.py`, which
@@ -183,23 +202,24 @@ release assets.
 - **KernelSU** — kernel side comes from the Vela fork
   (`https://github.com/sysretq0/KernelSU`) instead of patch files in the
   series. Each `versions/*.conf` pins `KERNELSU_REV` (currently
-  `64bec76b041ad0e8f2ac68e8dc1eb213e4b9ffa6`, based on upstream
+  `a5340024cb4d027e9f317328357f0b8ea0c11998`, three commits on top of upstream
   `0225fe2780312e9a8187eb289356c78da5551d86`); `bootstrap-gki.sh` fetches it
   with a blobless sparse clone (`--filter=blob:none`, paths `kernel` and
   `uapi`, no full clone), then runs the fork's `kernel/setup.sh --copy
-  --no-update`, which copies `kernel/` and resolves `include/uapi` into
-  `drivers/kernelsu` and writes `ksu_version` (`30000 + git rev-list --count
-  HEAD`) so Kbuild uses the correct `KSU_VERSION` without unshallowing.
-  sucompat defaults on like upstream and is toggleable (`su_compat` feature);
-  disabling it clears the `su_compat` consumer, removing its direct
-  newfstatat/faccessat hooks and, when no other consumer is active, the exec
-  hooks; enabling it reinstalls them. All exec/
-  setresuid/stat hooks are direct syscall-table hooks calling saved
-  originals; exec hooks are installed only while a consumer is active (boot
-  until first zygote, `adb_root`, `su_compat`), so with all consumers off
-  the syscall table is restored. The supercall/UAPI, sys_reboot fd
+  --no-update`, which copies `kernel/` and `uapi/` into `drivers/kernelsu`
+  and writes `ksu_version` (`30000 + git rev-list --count HEAD`) so Kbuild
+  uses the correct `KSU_VERSION` without unshallowing. sucompat defaults on
+  like upstream and is toggleable (`su_compat` feature); disabling it clears
+  the `su_compat` consumer, removing its direct newfstatat/faccessat hooks
+  immediately and, when no other consumer is active, the exec hooks;
+  enabling it reinstalls them without a reboot. All exec/newfstatat/faccessat
+  hooks are direct syscall-table hooks calling saved originals; the
+  setresuid hook is a direct hook that stays installed. Exec hooks are
+  installed only while a consumer is active (boot until first zygote,
+  `adb_root`, `su_compat`), so with all consumers off the exec hooks and, with
+  sucompat off, its stat hooks are removed. The supercall/UAPI, sys_reboot fd
   handshake, manager/ksud module/WebUI ABI and stock KMI are unchanged;
-  manager/ksud userspace is not imported yet.
+  manager/ksud userspace is not bundled (use the upstream manager).
 
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
@@ -214,39 +234,12 @@ cannot replace either mechanism.
 ## 6.1 (`android14-6.1`) boot checklist
 
 Status: the 6.1 bootstrap, Kleaf workspace, config assertions, full compile,
-BTF and STG KMI check have passed CI. The pre-reflex 5.10 parity backports
+BTF and STG KMI check pass CI. The pre-reflex 5.10 parity backports
 (clk hashtable `0060`, XZ ARM64 BCJ `0062`, arm64 pgtables `0064`, cpuset fix
-`0066`, zstd 1.5.7 `0068`) and Reflex `0070` are now in the series; their
-latest CI validation is pending and **no 6.1 device boot has been recorded
-yet**. LZO safe compressor, CMA skip, `futex_waitv`, MGLRU, binder dbitmap
-and FUSE-BPF are upstream in 6.1. BORE is not ported.
-
-## 6.12 (`android16-6.12`) boot checklist
-
-Status: the 6.12 bootstrap, bzlmod Kleaf build, config assertions, BTF and STG
-KMI check have passed CI with stock Clang r536225 (Clang 19), Rust 1.82.0.p2
-(`CONFIG_RUST=y`, `CONFIG_RUST_INLINE_HELPERS=y`,
-`CONFIG_ANDROID_BINDER_IPC_RUST=m`) and NDK r27. The pre-reflex parity
-backports (cpuset fix `0066`, zstd 1.5.7 `0068`; XZ ARM64 BCJ, pgtables, clk
-hashtable, LZO safe, CMA skip and binder dbitmap are already upstream) are in
-the series; latest CI validation is pending and **no 6.12 device boot has been
-recorded yet**. LTO is forced to `none` because 6.12's Kconfig disables Rust
-when BTF and LTO are both enabled. Clang 24 is intentionally not used: its
-DWARF sharing exposes legacy `gendwarfksyms` comma differences and fixing the
-script changes 103 STG CRCs; stock Clang 19 matches the STG ABI. Reflex
-`0070` is also in the series (opt-in per policy).
-
-- `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…-4k` on
-  manual/local builds and `…-Vela-GKI-4k` on tagged builds (the stock 6.12 GKI
-  config sets `CONFIG_LOCALVERSION="-4k"`); confirm no `-maybe-dirty`.
-- Stock vendor modules load without `disagrees about version of symbol`
-  errors; test `binder.impl=rust` and `lsmod | grep rust_binder` on a 6.12
-  device.
-- `/sys/kernel/btf/vmlinux` exists; `dmesg` has no new Rust/BTF/BPF errors.
-- BBR/WireGuard/MGLRU and stock 6.12 networking helpers work; Droidspaces
-  config and pre-reflex 5.10 parity backports are included. Check zstd version
-  (`/proc/crypto` zstd / f2fs compression), page-table boot sanity, cpuset v2
-  container behavior and `clk_summary` as in the 5.10 checklist.
+`0066`, zstd 1.5.7 `0068`), Reflex `0070`, the NetHunter built-ins and the
+pinned Vela KernelSU kernel side are in the tree; **no 6.1 device boot has
+been recorded yet**. LZO safe compressor, CMA skip, `futex_waitv`, MGLRU,
+binder dbitmap and FUSE-BPF are upstream in 6.1. BORE is not ported.
 
 - `adb shell uname -r` reports `6.1.196-android14-11-000NN-g…` (KMI
   generation 11, padded shallow-clone count) on manual/local builds, and
@@ -275,6 +268,10 @@ script changes 103 STG CRCs; stock Clang 19 matches the STG ABI. Reflex
   the default; switching to `adios` reports `adios_version` `4.0.0-rc1` and
   benchmarks cleanly; boot default remains unchanged.
 - `cat /proc/sys/vm/max_map_count` reports `1048576` (patch `0020`).
+- KernelSU/NetHunter: same KernelSU check as the 5.10 item (fork pin,
+  manager/ksud handshake, sucompat default on, runtime toggle without reboot,
+  module/WebUI); confirm SDR (`USB_AIRSPY`/`USB_HACKRF`) and `NETLINK_DIAG`
+  are built in while BT/CAN/USB_SERIAL stay stock `system_dlkm` modules.
 - AnyKernel3 zip: flashing onto a 6.1 device is accepted
   (`android14-11 OK`), flashing a 5.10 boot is refused unless `allow-any-6.1`
   is present; recovery/flasher kernel is ignored (target boot inspected).
@@ -282,3 +279,34 @@ script changes 103 STG CRCs; stock Clang 19 matches the STG ABI. Reflex
   `system_dlkm` modules; capture `dmesg`, `logcat`, and ramoops on failure.
 - Boot-header v4 + `init_boot` device note: the zip patches `boot` only; keep
   the stock `init_boot` and `vendor_boot` partitions unchanged.
+
+## 6.12 (`android16-6.12`) boot checklist
+
+Status: the 6.12 bootstrap, bzlmod Kleaf build, config assertions, BTF and STG
+KMI check pass CI with stock Clang r536225 (Clang 19), Rust 1.82.0.p2
+(`CONFIG_RUST=y`, `CONFIG_RUST_INLINE_HELPERS=y`,
+`CONFIG_ANDROID_BINDER_IPC_RUST=m`) and NDK r27. The pre-reflex parity
+backports (cpuset fix `0066`, zstd 1.5.7 `0068`; XZ ARM64 BCJ, pgtables, clk
+hashtable, LZO safe, CMA skip and binder dbitmap are already upstream),
+Reflex `0070`, the NetHunter built-ins and the pinned Vela KernelSU kernel
+side are in the tree; **no 6.12 device boot has been recorded yet**. LTO is
+forced to `none` because 6.12's Kconfig disables Rust when BTF and LTO are
+both enabled. Clang 24 is intentionally not used: its DWARF sharing exposes
+legacy `gendwarfksyms` comma differences and fixing the script changes 103
+STG CRCs; stock Clang 19 matches the STG ABI.
+
+- `adb shell uname -r` reports `6.12.123-android16-7-000NN-g…-4k` on
+  manual/local builds and `…-Vela-GKI-4k` on tagged builds (the stock 6.12 GKI
+  config sets `CONFIG_LOCALVERSION="-4k"`); confirm no `-maybe-dirty`.
+- Stock vendor modules load without `disagrees about version of symbol`
+  errors; test `binder.impl=rust` and `lsmod | grep rust_binder` on a 6.12
+  device.
+- `/sys/kernel/btf/vmlinux` exists; `dmesg` has no new Rust/BTF/BPF errors.
+- BBR/WireGuard/MGLRU and stock 6.12 networking helpers work; Droidspaces
+  config and pre-reflex 5.10 parity backports are included. Check zstd version
+  (`/proc/crypto` zstd / f2fs compression), page-table boot sanity, cpuset v2
+  container behavior and `clk_summary` as in the 5.10 checklist.
+- KernelSU/NetHunter: same KernelSU check as the 5.10 item (fork pin,
+  manager/ksud handshake, sucompat default on, runtime toggle without reboot,
+  module/WebUI); confirm SDR (`USB_AIRSPY`/`USB_HACKRF`) and `NETLINK_DIAG`
+  are built in while BT/CAN/USB_SERIAL stay stock `system_dlkm` modules.
