@@ -116,6 +116,11 @@ def check_version(version):
                 for line in sec["lines"]:
                     if not line.startswith("+") or line.startswith("+++"):
                         continue
+                    # Only check list additions; redefining an existing
+                    # foo-y := ... line mentions existing objects and is not
+                    # evidence of a cross-patch source split.
+                    if "+=" not in line:
+                        continue
                     for m in OBJ_RE.finditer(line[1:]):
                         obj_refs.setdefault(pf, set()).add(m.group(1))
 
