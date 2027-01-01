@@ -260,6 +260,9 @@ inventory), `docs/MGLRU.md`, `docs/BORE.md`, `docs/TESTING.md`.
   Elizabeth Figura (Codeweavers), ADIOS by Masahito Suzuki
 - [Droidspaces-OSS](https://github.com/ravindu644/Droidspaces-OSS) for the
   6.1 SYSVIPC task_struct KABI approach (nullptr-t-oss, GKI below-6.12 fix)
+- [nullptr-t-oss/Dragonw1nd-Kernels](https://github.com/nullptr-t-oss/Dragonw1nd-Kernels)
+  by nullptr_t — the debug-kit artifact layout and the in-tree NetHunter
+  driver/config set were adapted from this project
 - [AnyKernel3](https://github.com/osm0sis/AnyKernel3) and the
   [WildKernels GKI template](https://github.com/WildKernels/GKI_KernelSU_SUSFS)
 - FUSE-BPF 5.10 backport and BTF build fixes from
