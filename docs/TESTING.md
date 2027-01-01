@@ -186,7 +186,9 @@ release assets.
   removes its `newfstatat`/`faccessat` hooks; patch 0217 temporarily keeps
   exec hooks through boot and logs init-child `/data/adb/ksud` UID/SID/context
   to verify whether init's own `exec u:r:ksu:s0 root --` is sufficient before
-  restoring 0215's first-zygote unregister. The supercall/UAPI, sys_reboot fd
+  restoring 0215's first-zygote unregister. Patch 0218 also appends each line
+  to `/data/local/tmp/vela_ksu_diag.log` so it can be read without root.
+  The supercall/UAPI, sys_reboot fd
   handshake, manager/ksud module/WebUI ABI and stock KMI are unchanged;
   manager/ksud userspace is not imported yet.
 

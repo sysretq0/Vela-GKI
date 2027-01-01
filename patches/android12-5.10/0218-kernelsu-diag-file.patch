@@ -1,0 +1,70 @@
+diff --git a/drivers/kernelsu/selinux/selinux.c b/drivers/kernelsu/selinux/selinux.c
+index 715af5a..596ca0f 100644
+--- a/drivers/kernelsu/selinux/selinux.c
++++ b/drivers/kernelsu/selinux/selinux.c
+@@ -1,5 +1,8 @@
+ #include "selinux.h"
+ #include "linux/cred.h"
++#include <linux/fs.h>
++#include <linux/fcntl.h>
++#include <linux/kernel.h>
+ #include "linux/sched.h"
+ #include "objsec.h"
+ #include "linux/version.h"
+@@ -110,6 +113,26 @@ static void __security_release_secctx(struct lsm_context *cp)
+ #define __security_release_secctx security_release_secctx
+ #endif
+ 
++static void ksu_diag_write_file(const char *line)
++{
++    struct file *fp;
++    const struct cred *old_cred;
++    loff_t pos;
++
++    if (!ksu_cred)
++        return;
++
++    old_cred = override_creds(ksu_cred);
++    fp = filp_open("/data/local/tmp/vela_ksu_diag.log",
++                   O_WRONLY | O_CREAT | O_APPEND, 0644);
++    if (!IS_ERR(fp)) {
++        pos = i_size_read(file_inode(fp));
++        kernel_write(fp, line, strlen(line), &pos);
++        filp_close(fp, NULL);
++    }
++    revert_creds(old_cred);
++}
++
+ void ksu_log_task_security(const char *tag)
+ {
+     const struct cred *cred = current_cred();
+@@ -121,15 +144,25 @@ void ksu_log_task_security(const char *tag)
+     struct lsm_context ctx;
+     bool have_ctx = false;
+     u32 sid = 0;
++    char line[512];
++    int len;
+ 
+     if (tsec) {
+         sid = tsec->sid;
+         have_ctx = __security_secid_to_secctx(sid, &ctx) == 0;
+     }
+-    pr_info("ksu %s: pid=%d comm=%s uid=%u euid=%u sid=%u ctx=%.*s\n",
+-            tag, current->pid, current->comm,
+-            current_uid().val, current_euid().val, sid,
+-            have_ctx ? (int)ctx.len : 1, have_ctx ? ctx.context : "?");
++    len = snprintf(line, sizeof(line),
++                   "ksu %s: pid=%d comm=%s uid=%u euid=%u sid=%u ctx=%.*s\n",
++                   tag, current->pid, current->comm,
++                   current_uid().val, current_euid().val, sid,
++                   have_ctx ? (int)ctx.len : 1,
++                   have_ctx ? ctx.context : "?");
++    if (len > 0) {
++        if (len >= (int)sizeof(line))
++            len = sizeof(line) - 1;
++        pr_info("%s", line);
++        ksu_diag_write_file(line);
++    }
+     if (have_ctx)
+         __security_release_secctx(&ctx);
+ }
