@@ -183,19 +183,22 @@ release assets.
 - **KernelSU** — kernel side comes from the Vela fork
   (`https://github.com/sysretq0/KernelSU`) instead of patch files in the
   series. Each `versions/*.conf` pins `KERNELSU_REV` (currently
-  `04d3680cd17f6570e0b3141cffb527f0081d7fae`, based on upstream
+  `2473a410803156f0bc4039ecbc048c2b309ff182`, based on upstream
   `0225fe2780312e9a8187eb289356c78da5551d86`); `bootstrap-gki.sh` fetches it
   with a blobless sparse clone (`--filter=blob:none`, paths `kernel` and
   `uapi`, no full clone), then runs the fork's `kernel/setup.sh --copy
   --no-update`, which copies `kernel/` and resolves `include/uapi` into
   `drivers/kernelsu` and writes `ksu_version` (`30000 + git rev-list --count
   HEAD`) so Kbuild uses the correct `KSU_VERSION` without unshallowing.
-  sucompat keeps its feature ID but defaults off and rejects enabling with
-  `-EOPNOTSUPP`; exec/setresuid hooks are direct syscall-table hooks calling
-  saved originals, with exec hooks installed only while boot or adb_root
-  needs them (consumer bitmask) and `adb_root` toggling its consumer. The
-  supercall/UAPI, sys_reboot fd handshake, manager/ksud module/WebUI ABI and
-  stock KMI are unchanged; manager/ksud userspace is not imported yet.
+  sucompat defaults off and is toggleable (`su_compat` feature); enabling it
+  adds the `su_compat` consumer, which installs its direct exec/newfstatat/
+  faccessat hooks plus exec hooks, and disabling removes them. All exec/
+  setresuid/stat hooks are direct syscall-table hooks calling saved
+  originals; exec hooks are installed only while a consumer is active (boot
+  until first zygote, `adb_root`, `su_compat`), so with all consumers off
+  the syscall table is restored. The supercall/UAPI, sys_reboot fd
+  handshake, manager/ksud module/WebUI ABI and stock KMI are unchanged;
+  manager/ksud userspace is not imported yet.
 
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
