@@ -182,9 +182,11 @@ release assets.
 
 - **KernelSU** — kernel side imported from upstream tiann/KernelSU commit
   `0225fe2780312e9a8187eb289356c78da5551d86` as `drivers/kernelsu` (patch
-  0210) and built in via `CONFIG_KSU=y`. Manager/ksud userspace is not
-  imported yet; the driver uses the upstream `__arm64_sys_reboot` kprobe +
-  anon-inode fd/supercall protocol and adds no exported symbols.
+  0210) and built in via `CONFIG_KSU=y`. Patch 0215 disables sucompat and
+  removes its `newfstatat`/`faccessat` hooks, keeps exec hooks only through
+  init/zygote/ksud boot, and unregisters them at the first zygote exec. The
+  supercall/UAPI, sys_reboot fd handshake, manager/ksud module/WebUI ABI and
+  stock KMI are unchanged; manager/ksud userspace is not imported yet.
 
 Build caching: 5.10 legacy builds use ccache (capped at 1.0G, restored/saved
 under a branch-neutral key, pruned to the newest entry). 6.1/6.12 Kleaf builds
