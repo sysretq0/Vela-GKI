@@ -193,6 +193,38 @@ prepare_kernelsu() {
   fi
 }
 
+prepare_susfs() {
+  local repo="${SUSFS_REPO:-https://github.com/sysretq0/susfs4ksu.git}"
+  local rev="${SUSFS_REV:-}"
+  local dir="$WORK_ROOT/susfs4ksu"
+  local series="gki-${ANDROID_RELEASE}-${KERNEL_SERIES}"
+  if [ -z "$rev" ]; then
+    echo "FATAL: SUSFS_REV is not set for $GKI_VERSION" >&2
+    exit 1
+  fi
+  if [ ! -d "$dir/.git" ]; then
+    echo "== clone SUSFS ($repo, blobless)"
+    git clone -q --filter=blob:none --no-checkout "$repo" "$dir"
+  fi
+  if ! git -C "$dir" cat-file -e "${rev}^{commit}" 2>/dev/null; then
+    echo "== fetch SUSFS $rev"
+    git -C "$dir" fetch -q --filter=blob:none origin "$rev"
+  fi
+  git -C "$dir" checkout -q --detach "$rev"
+  sh "$dir/setup.sh" --copy --no-update --root "$WORK_ROOT/common" --series "$series"
+  git -C common add -A
+  if git -C common diff --cached --quiet; then
+    echo "== SUSFS already integrated"
+  else
+    commit_repo common "susfs: import sysretq0/susfs4ksu@${rev:0:12} ($series)" ""
+  fi
+  if [ -n "$(git -C common status --porcelain --untracked-files=no)" ]; then
+    echo "FATAL: common working tree is dirty after SUSFS setup" >&2
+    git -C common status --short >&2
+    exit 1
+  fi
+}
+
 prepare_vintf_mask() {
   local dest="$WORK_ROOT/common/kernel/vela-vintf-mask.list"
   local tmp
@@ -293,6 +325,7 @@ if [ "$BUILD_BACKEND" = "legacy" ]; then
 
   apply_common_series
   prepare_kernelsu
+  prepare_susfs
   prepare_vintf_mask
   provision_clang
 
@@ -415,6 +448,7 @@ fi
 
 apply_common_series
 prepare_kernelsu
+prepare_susfs
 prepare_vintf_mask
 
 # kernel/build local patch (NDK r26 paths).

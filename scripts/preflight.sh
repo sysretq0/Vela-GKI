@@ -26,6 +26,7 @@ for v in "${versions[@]}"; do
     done
     [ -f "$PATCH_DIR/series" ] || { echo "missing series for $v" >&2; exit 1; }
     [ -n "${KERNELSU_REV:-}" ] || { echo "missing KERNELSU_REV for $v" >&2; exit 1; }
+    [ -n "${SUSFS_REV:-}" ] || { echo "missing SUSFS_REV for $v" >&2; exit 1; }
     [ -f "scripts/config-assertions/$v.txt" ] || {
       echo "missing config assertions: scripts/config-assertions/$v.txt" >&2; exit 1; }
     [ -f "anykernel/$v.sh" ] || {
