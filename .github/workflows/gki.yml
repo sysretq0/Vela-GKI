@@ -400,14 +400,14 @@ jobs:
           done
 
       - name: Save ccache
-        if: always() && env.GKI_VERSION == 'android12-5.10' && steps.ccache-restore.outputs.cache-hit != 'true'
+        if: always() && github.ref_type != 'tag' && env.GKI_VERSION == 'android12-5.10' && steps.ccache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/ccache
           key: ccache-gki-${{ runner.os }}-${{ github.sha }}
 
       - name: Prune stale ccache entries (keep newest)
-        if: ${{ (success() || failure()) && steps.compile-kernel.outcome == 'success' && env.GKI_VERSION == 'android12-5.10' }}
+        if: ${{ (success() || failure()) && github.ref_type != 'tag' && steps.compile-kernel.outcome == 'success' && env.GKI_VERSION == 'android12-5.10' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
