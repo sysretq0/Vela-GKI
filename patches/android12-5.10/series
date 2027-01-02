@@ -29,6 +29,7 @@
 0142-arm64-compat-futex-waitv.patch arm64: wire futex_waitv into the 32-bit compat syscall table
 0145-posix-mqueue-kabi.patch posix-mqueue: enable POSIX MQ using one user_struct KABI slot
 0150-sysvipc-single-slot.patch ipc: enable SYSVIPC with one task_struct KABI slot
+0155-vintf-config-sanitize.patch vintf: sanitize /proc/config.gz for VINTF callers
 0160-max-map-count-default.patch mm: make the default vm.max_map_count configurable
 0170-adios-iosched.patch block: add ADIOS (Adaptive Deadline I/O Scheduler) 4.0.0-rc1
 0180-binder-dbitmap.patch binder: use bitmap for faster descriptor lookup

@@ -206,6 +206,16 @@ System.map, Module.symvers, kernel.release, `.config`). `scripts/verify-build.sh
 runs config assertions, the KMI check (XML on 5.10, STG on 6.1 and 6.12), the
 kernel release check and BTF verification.
 
+VINTF kernel-config masking is maintained automatically. `bootstrap-gki.sh`
+runs `scripts/vintf-mask.py`, which fetches the current upstream AOSP
+`kernel/configs` requirements (including the newest Android release branches),
+intersects them with the version's fragments, and writes
+`common/kernel/vela-vintf-mask.list`. The Vela kernel patch uses that list to
+build a second, sanitized `/proc/config.gz` blob for VINTF callers
+(`system_server` and `checkvintf`), while every other reader still sees the
+real `.config`. CI runs the same query in the static job, so new upstream
+requirements surface without a full kernel build.
+
 Useful options:
 
 - `GKI_WORK_DIR=/path/to/scratch` keeps cloned sources out of the git checkout;
@@ -255,6 +265,7 @@ scripts/config-assertions/ per-version expected .config lines
 scripts/check-kmi.py       XML (5.10) / STG (6.1) KMI CRC checker
 scripts/check-patches.sh   patch series hygiene
 scripts/check-patch-hygiene.py
+scripts/vintf-mask.py      upstream VINTF config mask generator
 scripts/preflight.sh       cheap pre-build checks
 scripts/setup-google-clang.sh  pruned AOSP Clang fetch
 scripts/clang-kleaf.BUILD.bazel  Bazel 6-compatible clang package BUILD

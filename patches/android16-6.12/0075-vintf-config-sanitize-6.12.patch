@@ -1,0 +1,157 @@
+diff --git a/kernel/Makefile b/kernel/Makefile
+index ff3f6d9..b7f083f 100644
+--- a/kernel/Makefile
++++ b/kernel/Makefile
+@@ -145,9 +145,9 @@ KCOV_INSTRUMENT_stackleak.o := n
+ 
+ obj-$(CONFIG_SCF_TORTURE_TEST) += scftorture.o
+ 
+-$(obj)/configs.o: $(obj)/config_data.gz
++$(obj)/configs.o: $(obj)/config_data.gz $(obj)/config_data.vintf.gz
+ 
+-targets += config_data config_data.gz
++targets += config_data config_data.gz config_data.vintf config_data.vintf.gz
+ $(obj)/config_data.gz: $(obj)/config_data FORCE
+ 	$(call if_changed,gzip)
+ 
+@@ -156,6 +156,15 @@ filechk_cat = cat $<
+ $(obj)/config_data: $(KCONFIG_CONFIG) FORCE
+ 	$(call filechk,cat)
+ 
++quiet_cmd_vela_vintf = VINTFCFG $@
++      cmd_vela_vintf = $(CONFIG_SHELL) $(srctree)/scripts/vela_vintf_mask.sh $(srctree)/kernel/vela-vintf-mask.list $< > $@
++
++$(obj)/config_data.vintf: $(KCONFIG_CONFIG) $(srctree)/kernel/vela-vintf-mask.list FORCE
++	$(call if_changed,vela_vintf)
++
++$(obj)/config_data.vintf.gz: $(obj)/config_data.vintf FORCE
++	$(call if_changed,gzip)
++
+ $(obj)/kheaders.o: $(obj)/kheaders_data.tar.xz
+ 
+ quiet_cmd_genikh = CHK     $(obj)/kheaders_data.tar.xz
+diff --git a/kernel/configs.c b/kernel/configs.c
+index a28c79c..8a5faf3 100644
+--- a/kernel/configs.c
++++ b/kernel/configs.c
+@@ -14,6 +14,8 @@
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
+ #include <linux/init.h>
++#include <linux/sched.h>
++#include <linux/string.h>
+ #include <linux/uaccess.h>
+ 
+ /*
+@@ -34,20 +36,56 @@ asm (
+ 
+ #ifdef CONFIG_IKCONFIG_PROC
+ 
++asm (
++"	.pushsection .rodata, \"a\"		\n"
++"	.global kernel_config_data_vintf	\n"
++"kernel_config_data_vintf:		\n"
++"	.incbin \"kernel/config_data.vintf.gz\"	\n"
++"	.global kernel_config_data_vintf_end	\n"
++"kernel_config_data_vintf_end:		\n"
++"	.popsection				\n"
++);
++
+ extern char kernel_config_data;
+ extern char kernel_config_data_end;
++extern char kernel_config_data_vintf;
++extern char kernel_config_data_vintf_end;
++
++static bool ikconfig_is_vintf_caller(void)
++{
++	const char *comm = current->group_leader->comm;
++
++	return !strcmp(comm, "system_server") ||
++	       !strcmp(comm, "checkvintf");
++}
++
++static int ikconfig_open(struct inode *inode, struct file *file)
++{
++	if (ikconfig_is_vintf_caller())
++		file->private_data = (void *)&kernel_config_data_vintf;
++	else
++		file->private_data = (void *)&kernel_config_data;
++
++	return 0;
++}
+ 
+ static ssize_t
+ ikconfig_read_current(struct file *file, char __user *buf,
+ 		      size_t len, loff_t * offset)
+ {
+-	return simple_read_from_buffer(buf, len, offset,
+-				       &kernel_config_data,
+-				       &kernel_config_data_end -
+-				       &kernel_config_data);
++	const char *data = file->private_data;
++	const char *end;
++
++	if (data == &kernel_config_data_vintf)
++		end = &kernel_config_data_vintf_end;
++	else
++		end = &kernel_config_data_end;
++
++	return simple_read_from_buffer(buf, len, offset, data, end - data);
+ }
+ 
+ static const struct proc_ops config_gz_proc_ops = {
++	.proc_open	= ikconfig_open,
+ 	.proc_read	= ikconfig_read_current,
+ 	.proc_lseek	= default_llseek,
+ };
+@@ -55,6 +93,9 @@ static const struct proc_ops config_gz_proc_ops = {
+ static int __init ikconfig_init(void)
+ {
+ 	struct proc_dir_entry *entry;
++	size_t config_size = &kernel_config_data_end - &kernel_config_data;
++	size_t vintf_size = &kernel_config_data_vintf_end -
++			    &kernel_config_data_vintf;
+ 
+ 	/* create the current config file */
+ 	entry = proc_create("config.gz", S_IFREG | S_IRUGO, NULL,
+@@ -62,7 +103,7 @@ static int __init ikconfig_init(void)
+ 	if (!entry)
+ 		return -ENOMEM;
+ 
+-	proc_set_size(entry, &kernel_config_data_end - &kernel_config_data);
++	proc_set_size(entry, config_size > vintf_size ? config_size : vintf_size);
+ 
+ 	return 0;
+ }
+diff --git a/scripts/vela_vintf_mask.sh b/scripts/vela_vintf_mask.sh
+new file mode 100644
+index 0000000..057d42b
+--- /dev/null
++++ b/scripts/vela_vintf_mask.sh
+@@ -0,0 +1,26 @@
++#!/bin/sh
++# SPDX-License-Identifier: GPL-2.0-only
++#
++# Rewrite config options listed in the Vela VINTF mask file to disabled.
++# Used to build kernel/config_data.vintf.gz, served only to VINTF callers.
++set -eu
++
++mask_file=$1
++config_file=$2
++
++awk '
++FILENAME == ARGV[1] {
++	if ($0 ~ /^CONFIG_[A-Za-z0-9_]+$/)
++		mask[$0] = 1
++	next
++}
++/^CONFIG_[A-Za-z0-9_]+=/ {
++	key = $0
++	sub(/=.*/, "", key)
++	if (key in mask) {
++		print "# " key " is not set"
++		next
++	}
++}
++{ print }
++' "$mask_file" "$config_file"

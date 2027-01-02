@@ -8,3 +8,4 @@
 0066-cpuset-v2-mode-cache.patch cgroup/cpuset: cache CGRP_ROOT_CPUSET_V2_MODE in cpuset_v2_mode
 0068-lib-zstd-upgrade-v1.5.7.patch lib: zstd: upgrade to upstream v1.5.7 (split layout) (6.12 backport)
 0070-cpufreq-reflex-6.12.patch cpufreq: add reflex governor 0.4.0 (6.12 backport)
+0075-vintf-config-sanitize-6.12.patch vintf: sanitize /proc/config.gz for VINTF callers (6.12)

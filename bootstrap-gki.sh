@@ -193,6 +193,21 @@ prepare_kernelsu() {
   fi
 }
 
+prepare_vintf_mask() {
+  local dest="$WORK_ROOT/common/kernel/vela-vintf-mask.list"
+  local tmp
+  tmp="$(mktemp)"
+  echo "== VINTF mask ($GKI_VERSION)"
+  python3 "$ROOT/scripts/vintf-mask.py" --version "$GKI_VERSION" \
+    --output "$tmp"
+  if ! cmp -s "$tmp" "$dest"; then
+    cp "$tmp" "$dest"
+    git -C common add kernel/vela-vintf-mask.list
+    commit_repo common "vintf: update masked kernel configs for $GKI_VERSION" ""
+  fi
+  rm -f "$tmp"
+}
+
 provision_clang() {
   if [ ! -x "$WORK_ROOT/toolchain/clang-$CLANG_VERSION/bin/clang" ]; then
     echo "== fetch clang-$CLANG_VERSION (pruned)"
@@ -278,6 +293,7 @@ if [ "$BUILD_BACKEND" = "legacy" ]; then
 
   apply_common_series
   prepare_kernelsu
+  prepare_vintf_mask
   provision_clang
 
   # Expose it at the path build.config expects (relative, so build.sh's
@@ -399,6 +415,7 @@ fi
 
 apply_common_series
 prepare_kernelsu
+prepare_vintf_mask
 
 # kernel/build local patch (NDK r26 paths).
 ws_patch_dir="$PATCH_DIR/workspace/kernel-build"
