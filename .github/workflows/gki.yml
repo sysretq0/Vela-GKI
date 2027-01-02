@@ -287,9 +287,11 @@ jobs:
         if: env.GKI_VERSION == 'android12-5.10' && steps.pahole-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/dwarves"
-          curl -fsSL "https://github.com/acmel/dwarves/archive/${DWARVES_SHA}.tar.gz" \
-            | tar -xz -C "$HOME/dwarves" --strip-components=1
+          rm -rf "$HOME/dwarves"
+          git clone --depth 1 --branch v1.31 \
+            https://github.com/acmel/dwarves.git "$HOME/dwarves"
+          test "$(git -C "$HOME/dwarves" rev-parse HEAD)" = "$DWARVES_SHA"
+          git -C "$HOME/dwarves" submodule update --init --recursive --depth 1
           cmake -S "$HOME/dwarves" -B "$HOME/dwarves/build" -D__LIB=lib \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/pahole"
           cmake --build "$HOME/dwarves/build" -j"$(nproc)" --target pahole
